@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MARINA QUEST: NEW YEAR ADVENTURE 2027</title>
+<meta name="claude:search" content="Marina Quest: New Year Adventure 2027 is a 16-bit style pixel platformer made as a New Year gift from Roman to Marina. The player walks Marina through a snowy festive town, answers fashion brand quiz questions, catches falling handbags and jewellery in a basket, picks favourite brands in a bracket battle and reaches a midnight countdown with fireworks and a gift box that opens into a gift certificate worth the dirhams she earned, up to 1,500 AED. Retro chiptune game, Christmas, greeting card, mini game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* One visual world: a New Year night. Canvas holds the scene, DOM holds the pixel UI on top of it. */
+  --ink:#060a22;
+  --night:#0a1035;
+  --emerald:#0f8a5f;
+  --red:#d92b3a;
+  --gold:#ffcf3f;
+  --snow:#f4f8ff;
+  --font-display:'Press Start 2P','Courier New',monospace;
+  --font-body:'Pixelify Sans','Press Start 2P','Courier New',monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--snow);font-family:var(--font-body);overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#stage{position:fixed;inset:0;overflow:hidden;background:var(--ink)}
+canvas#cv{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.layer{position:absolute;inset:0;display:flex;pointer-events:none}
+.layer[hidden]{display:none}
+.layer > *{pointer-events:auto}
+
+/* pixel button */
+.btn{font-family:var(--font-display);font-size:clamp(10px,2.6vw,14px);line-height:1.5;color:var(--ink);background:var(--gold);
+  border:0;padding:14px 18px;cursor:pointer;text-transform:uppercase;
+  box-shadow:inset -4px -4px 0 #b8860b,inset 4px 4px 0 #fff3b0,0 0 0 4px var(--ink)}
+.btn:active{transform:translateY(3px)}
+.btn:focus-visible{outline:3px solid var(--snow);outline-offset:6px}
+.btn.alt{background:var(--snow);box-shadow:inset -4px -4px 0 #9fb2dc,inset 4px 4px 0 #fff,0 0 0 4px var(--ink)}
+.btn.small{font-size:9px;padding:9px 10px}
+.panel{background:rgba(10,16,53,.94);padding:20px;box-shadow:0 0 0 4px var(--ink),0 0 0 8px var(--gold),0 0 0 12px var(--ink)}
+
+/* menu */
+#menu{flex-direction:column;align-items:center;justify-content:flex-start;gap:18px;padding:max(26px,5vh) 20px 0;text-align:center}
+#menu h1{margin:0;font-family:var(--font-display);font-weight:400;display:flex;flex-direction:column;gap:12px;align-items:inherit;text-wrap:balance}
+#menu .t1{font-size:clamp(22px,7.4vw,52px);color:var(--gold);text-shadow:3px 3px 0 var(--red),6px 6px 0 var(--ink);letter-spacing:.02em}
+#menu .t2{font-size:clamp(10px,3.2vw,20px);color:var(--snow);text-shadow:2px 2px 0 var(--ink)}
+#menu .t3{font-size:clamp(18px,6vw,40px);color:var(--snow);text-shadow:3px 3px 0 var(--emerald),6px 6px 0 var(--ink)}
+#menu p{margin:0;max-width:30em;font-size:clamp(15px,4.2vw,20px);line-height:1.45;color:var(--snow);
+  background:rgba(6,10,34,.72);padding:12px 14px;box-shadow:0 0 0 3px var(--ink)}
+#menu .btn{font-size:clamp(11px,3.2vw,16px);padding:16px 22px}
+#menu .btn::before{content:'▶ ';animation:blink 1s steps(1) infinite}
+@media (min-aspect-ratio:1/1){
+  #menu{align-items:flex-start;text-align:left;padding:max(24px,7vh) 0 0 6vw;gap:max(14px,3vh)}
+  #menu > *{max-width:54vw}
+  #menu .t1{font-size:clamp(22px,4.4vw,56px)}
+  #menu .t2{font-size:clamp(10px,1.7vw,22px)}
+  #menu .t3{font-size:clamp(18px,3.4vw,44px)}
+  #menu p{font-size:clamp(14px,1.7vw,22px)}
+}
+@keyframes blink{50%{opacity:0}}
+
+/* hud */
+#hud{align-items:flex-start;justify-content:space-between;padding:10px 12px;gap:10px;font-family:var(--font-display);font-size:clamp(8px,2.3vw,12px);line-height:1.6}
+#hud > div{pointer-events:none;text-shadow:2px 2px 0 var(--ink)}
+#hudLevel{color:var(--snow)}
+#hudSub{color:var(--gold);margin-top:4px}
+#hudCoins{color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums}
+#snd{position:absolute;right:10px;bottom:10px;z-index:6;pointer-events:auto}
+body.touch #snd{bottom:auto;top:38px}
+
+/* hint */
+#hint{align-items:flex-end;justify-content:center;padding:0 16px 96px;pointer-events:none}
+#hint span,#hny *,#count *{pointer-events:none}
+#pad button{pointer-events:auto}
+#hint span{font-family:var(--font-display);font-size:clamp(9px,2.6vw,13px);line-height:1.7;text-align:center;color:var(--snow);
+  background:rgba(6,10,34,.8);padding:8px 12px;box-shadow:0 0 0 3px var(--ink),0 0 0 5px var(--gold);animation:bob 1s steps(2) infinite}
+#hint span:empty{display:none}
+@keyframes bob{50%{transform:translateY(-4px)}}
+
+/* banner + dialogs */
+#banner,#dlg{align-items:center;justify-content:center;padding:28px;background:rgba(6,10,34,.45)}
+#banner{overflow:auto}
+#banner .panel{text-align:center;max-width:560px;display:flex;flex-direction:column;gap:14px;align-items:center;animation:fall .55s steps(9);margin:auto}
+#banner ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;text-align:left;font-size:clamp(15px,4vw,18px);line-height:1.35}
+#banner li{padding-left:1.3em;position:relative}
+#banner li::before{content:'◆';position:absolute;left:0;color:var(--gold);font-size:.7em;top:.3em}
+#banner b{color:var(--gold);font-weight:600}
+@keyframes fall{0%{transform:translateY(-100vh)}75%{transform:translateY(10px)}100%{transform:none}}
+#banner .eyebrow,#dlg .eyebrow{font-family:var(--font-display);font-size:10px;color:var(--gold);margin:0;line-height:1.6}
+#banner h2{font-family:var(--font-display);font-weight:400;font-size:clamp(14px,4.4vw,26px);line-height:1.5;margin:0;color:var(--snow);text-shadow:3px 3px 0 var(--red);text-wrap:balance}
+#banner p{margin:0;font-size:clamp(15px,4vw,19px);line-height:1.4}
+#dlg .panel{width:min(520px,100%);display:flex;flex-direction:column;gap:14px;animation:pop .3s steps(5)}
+#dlg h2{font-family:var(--font-body);font-weight:600;font-size:clamp(18px,5vw,24px);line-height:1.3;margin:0;text-wrap:balance}
+#dlg .opts{display:flex;flex-direction:column;gap:14px;padding:4px}
+#dlg .opts .btn{font-family:var(--font-body);font-weight:600;font-size:clamp(16px,4.4vw,20px);text-transform:none;text-align:left;padding:12px 16px}
+#dlg .opts .btn.no{background:#5a6288;color:#c3c9e6;box-shadow:inset -4px -4px 0 #3c4268,inset 4px 4px 0 #7b84ad,0 0 0 4px var(--ink);animation:shake .3s steps(4)}
+#dlg .opts .btn.yes{background:#3fe0a0;box-shadow:inset -4px -4px 0 var(--emerald),inset 4px 4px 0 #c5ffe6,0 0 0 4px var(--ink)}
+#dlg .fb{min-height:1.4em;margin:0;font-size:17px;color:var(--gold)}
+#dlg .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch;padding:4px}
+#dlg .vs span{align-self:center;font-family:var(--font-display);color:var(--red);font-size:14px;text-shadow:2px 2px 0 var(--ink)}
+#dlg .vs .btn{background:#1a1030;color:var(--gold);font-size:clamp(9px,2.7vw,13px);padding:22px 6px;overflow-wrap:anywhere;
+  box-shadow:inset -3px -3px 0 #0a0618,inset 3px 3px 0 #3a2a5c,0 0 0 3px var(--gold),0 0 0 7px var(--ink)}
+@media (max-width:430px){#dlg .vs{grid-template-columns:1fr}#dlg .vs span{justify-self:center}}
+@keyframes pop{0%{transform:scale(.2)}100%{transform:scale(1)}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+/* touch pad */
+#pad{align-items:flex-end;justify-content:space-between;padding:0 10px 14px;pointer-events:none}
+#pad button{width:clamp(92px,27vw,132px);height:84px;font-family:var(--font-display);font-size:28px;-webkit-user-select:none;user-select:none;color:var(--snow);background:rgba(10,16,53,.6);border:0;
+  box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px rgba(244,248,255,.55);touch-action:none}
+#pad button.on{background:rgba(255,207,63,.55)}
+body:not(.touch) #pad{display:none}
+
+/* finale */
+#count{align-items:center;justify-content:center;pointer-events:none}
+#count b{font-family:var(--font-display);font-weight:400;font-size:clamp(90px,34vw,240px);color:var(--gold);
+  text-shadow:6px 6px 0 var(--red),12px 12px 0 var(--ink);animation:tick .9s steps(6) both}
+@keyframes tick{0%{transform:scale(2.2);opacity:0}25%{transform:scale(1);opacity:1}80%{opacity:1}100%{transform:scale(.8);opacity:0}}
+#hny{flex-direction:column;align-items:center;justify-content:flex-start;padding:max(78px,9vh) 12px 0;gap:14px;pointer-events:none;font-family:var(--font-display);text-align:center}
+#hny .row{display:flex;flex-wrap:wrap;justify-content:center;gap:.35em .9em;font-size:clamp(17px,5.6vw,46px)}
+#hny .word{display:flex}
+#hny .yr{font-size:clamp(34px,11vw,92px)}
+#hny i{font-style:normal;display:inline-block;animation:drop .5s steps(5) both,hue 1.2s steps(1) infinite;text-shadow:3px 3px 0 var(--ink)}
+@keyframes drop{0%{transform:translateY(-60vh)}70%{transform:translateY(8px)}100%{transform:none}}
+@keyframes hue{0%{color:var(--gold)}25%{color:var(--snow)}50%{color:#ff5a6a}75%{color:#3fe0a0}}
+#flash{background:#fff;opacity:0;pointer-events:none}
+#flash.go{animation:flash .7s steps(6)}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+
+#cert{flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;z-index:7;background:rgba(6,10,34,.5);overflow:auto}
+#certImg{display:block;height:min(68vh,calc((100vw - 40px) * 4 / 3));max-height:1440px;width:auto;image-rendering:pixelated;
+  box-shadow:0 0 0 4px var(--ink),0 0 40px 8px rgba(255,207,63,.55);-webkit-touch-callout:default}
+#certWrap{position:relative;line-height:0;animation:rise 1s steps(10) both}
+#qrBtn{position:absolute;left:33.4%;top:67.4%;width:33.2%;height:25.2%;background:transparent;border:0;padding:0;cursor:pointer;animation:qrp 1s steps(1) infinite}
+#qrBtn:focus-visible{outline:3px solid var(--snow)}
+@keyframes qrp{0%{box-shadow:0 0 0 3px var(--red)}50%{box-shadow:0 0 0 3px transparent}}
+#santa{position:fixed;z-index:9;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px;background:rgba(6,10,34,.88)}
+#santaCv{width:min(86vw,54vh);height:auto;image-rendering:pixelated;image-rendering:crisp-edges;animation:pop .4s steps(6)}
+#santaBox{width:min(520px,calc(100% - 24px));display:flex;flex-direction:column;gap:14px;align-items:center}
+#santaText{margin:0;min-height:4.2em;width:100%;font-size:clamp(17px,4.8vw,22px);font-weight:600;line-height:1.4;text-align:center}
+@keyframes rise{0%{transform:translateY(40vh) scale(.1)}100%{transform:none}}
+#cert .row{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;animation:fadein .4s 1s steps(4) both}
+#certNote{margin:0;font-size:16px;line-height:1.35;text-align:center;max-width:26em;background:rgba(6,10,34,.85);padding:8px 12px}
+#certNote:empty{display:none}
+@keyframes fadein{0%{opacity:0}100%{opacity:1}}
+#end{flex-direction:column;align-items:center;justify-content:flex-start;gap:16px;padding:max(40px,10vh) 16px 0;text-align:center}
+#end h2{font-family:var(--font-display);font-weight:400;font-size:clamp(28px,9vw,72px);margin:0;color:var(--gold);text-shadow:4px 4px 0 var(--red),8px 8px 0 var(--ink)}
+#end p{margin:0;font-family:var(--font-display);font-size:clamp(9px,2.6vw,14px);line-height:1.8;text-shadow:2px 2px 0 var(--ink)}
+#end .row{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin-top:6px}
+@media (prefers-reduced-motion:reduce){
+  #hny i{animation:hue 3s steps(1) infinite}#flash.go{animation:none}#certWrap,#santaCv,#qrBtn,#banner .panel,#dlg .panel{animation:none}#hint span{animation:none}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" aria-label="Игровая сцена: заснеженный новогодний город"></canvas>
+
+  <div class="layer" id="menu">
+    <h1><span class="t1">MARINA QUEST</span><span class="t2">NEW YEAR ADVENTURE</span><span class="t3">2027</span></h1>
+    <p>Марина, в новогоднюю ночь случаются чудеса. Но иногда за своим чудом нужно отправиться в маленькое приключение…</p>
+    <button class="btn" id="startBtn">START ADVENTURE</button>
+  </div>
+
+  <div class="layer" id="hud" hidden>
+    <div><div id="hudLevel"></div><div id="hudSub"></div></div>
+    <div id="hudCoins">◉ 0 AED</div>
+  </div>
+  <button class="btn alt small" id="snd" aria-pressed="true">♪ ON</button>
+
+  <div class="layer" id="hint"><span id="hintText"></span></div>
+
+  <div class="layer" id="pad" hidden>
+    <button id="pL" aria-label="Влево">◀</button>
+    <button id="pJ" aria-label="Прыжок">▲</button>
+    <button id="pR" aria-label="Вправо">▶</button>
+  </div>
+
+  <div class="layer" id="count" hidden></div>
+  <div class="layer" id="hny" hidden></div>
+  <div class="layer" id="flash"></div>
+
+  <div class="layer" id="banner" hidden><div class="panel" id="bannerBox"></div></div>
+  <div class="layer" id="dlg" hidden><div class="panel" id="dlgBox" role="dialog" aria-modal="true"></div></div>
+
+  <div class="layer" id="end" hidden>
+    <h2>THE END</h2>
+    <p>С Новым 2027 годом, Марина!<br>Игру сделал твой Ромео — специально для тебя</p>
+    <div class="row"><button class="btn" id="againCert">Показать подарок</button><button class="btn alt" id="replay">Играть снова</button></div>
+  </div>
+
+  <div class="layer" id="cert" hidden>
+    <div id="certWrap"><img id="certImg" alt="Подарочный сертификат: Marina's New Year Gift"><button id="qrBtn" aria-label="Секрет: нажми на QR-код"></button></div>
+    <div class="row"><button class="btn" id="saveBtn">Сохранить сертификат</button><button class="btn alt" id="closeCert">Дальше</button></div>
+    <p id="certNote" role="status"></p>
+  </div>
+</div>
+
+<div class="layer" id="santa" hidden>
+  <canvas id="santaCv" width="64" height="56" aria-label="Пиксельный Дед Роман в красной шапке"></canvas>
+  <div class="panel" id="santaBox"><p id="santaText" role="status"></p><button class="btn" id="santaBtn" hidden></button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+'use strict';
+/* ============================================================
+   НАСТРОЙКИ ПОДАРКА — здесь можно всё поменять под Марину
+   ============================================================ */
+const BRANDS = ['CHANEL','DIOR','GUCCI','PRADA','HERMÈS','LOUIS VUITTON','CARTIER','TIFFANY & CO.']; // ровно 8, пары идут по порядку
+const MAX_AED = 1500;            // максимум: викторина 500 + монеты 200 + ловля 500 + монеты 300
+const COIN = 10;                 // одна монета = 10 AED
+const MARINA_HAIR = '#7a4a2a';   // цвет волос Марины
+const QUIZ = [
+  {q:'Какой модный дом выпустил легендарный аромат № 5?', a:['Chanel','Dior','Gucci'], ok:0},
+  {q:'У какого бренда фирменная красная подошва?', a:['Jimmy Choo','Christian Louboutin','Manolo Blahnik'], ok:1},
+  {q:'Какой дом создаёт сумки Birkin и Kelly?', a:['Prada','Fendi','Hermès'], ok:2},
+  {q:'Кто показал миру силуэт New Look в 1947 году?', a:['Christian Dior','Coco Chanel','Hubert de Givenchy'], ok:0},
+  {q:'В каком городе родился дом Gucci?', a:['Милан','Флоренция','Рим'], ok:1},
+  {q:'Какой дом начинал с дорожных сундуков в Париже в 1854 году?', a:['Prada','Burberry','Louis Vuitton'], ok:2},
+  {q:'Какой британский бренд знаменит тренчем и фирменной клеткой?', a:['Burberry','Max Mara','Celine'], ok:0},
+  {q:'Чьи украшения дарят в знаменитой бирюзовой коробочке?', a:['Cartier','Tiffany & Co.','Bvlgari'], ok:1},
+  {q:'Какой ювелирный дом создал браслет Love и кольцо Trinity?', a:['Cartier','Van Cleef & Arpels','Chopard'], ok:0},
+  {q:'Чей символ — четырёхлистный клевер Alhambra?', a:['Graff','Bvlgari','Van Cleef & Arpels'], ok:2},
+];
+const SHOPS = ['BOUTIQUE','LA MODE','ATELIER','COUTURE','MAISON','CHIC','VOGUE','GLAMOUR','STYLE','LUXE'];
+
+/* ============================================================
+   Canvas + helpers
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 320, H = 180, GY = 154, SC = 3, OX = 0, OY = 0;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COL = {ink:'#060a22', snow:'#f4f8ff', snow2:'#dfe8fb', snow3:'#b7c6ea', gold:'#ffcf3f', red:'#d92b3a', em:'#0f8a5f'};
+const LIGHTS = ['#ff4d5e','#ffcf3f','#3fe0a0','#5fd0ff','#ff8ad8'];
+const FW = ['#ff4d5e','#ffcf3f','#3fe0a0','#f4f8ff','#5fd0ff','#ff8ad8'];
+
+function resize(){
+  const vw = innerWidth, vh = innerHeight, dpr = Math.min(devicePixelRatio || 1, 3);
+  let s = Math.min(vw / 160, vh / 180);
+  s = Math.max(Math.floor(s * dpr) / dpr, 1);
+  W = Math.min(Math.ceil(vw / s), 420); H = Math.min(Math.ceil(vh / s), 380);
+  cv.width = W; cv.height = H;
+  cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+  OX = Math.round((vw - W * s) / 2); OY = Math.round((vh - H * s) / 2);
+  cv.style.left = OX + 'px'; cv.style.top = OY + 'px';
+  SC = s; GY = H - (H > 240 ? 46 : 26);
+  ctx.imageSmoothingEnabled = false;
+  $('hint').style.paddingBottom = Math.round((H - GY + 108) * s + OY) + 'px';
+  initSnow();
+}
+const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+function hsh(n){ n = Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+function text(s, x, y, c, align){ ctx.font = '8px "Press Start 2P", monospace'; ctx.textBaseline = 'top'; ctx.textAlign = align || 'center'; ctx.fillStyle = c; ctx.fillText(s, Math.round(x), Math.round(y)); }
+
+/* ============================================================
+   Marina sprite (14 x 23)
+   ============================================================ */
+const PAL = {W:'#f4f8ff', G:'#ffcf3f', H:MARINA_HAIR, S:'#ffd9b8', E:'#1a1433', R:'#d92b3a', C:'#0f8a5f', M:'#f4f8ff', L:'#1b2452', B:'#3a2416'};
+const BODY = [
+  '......G.......','.....GGG......','....WWWWW.....','...WWWWWWW....','..WWWWWWWWW...',
+  '..HHSSSSSS....','..HHSSESSE....','..HHSSSSSS....','..HHHSSSS.....','..HRRRRRRR....',
+  '.HHRRCCCRR....','.RRCCCCGCC....','.R.CCCCCCCM...','...CCCCGCCM...','...CCCCCCC....',
+  '...CCCCGCC....','..CCCCCCCCC...','..CCCCCCCCC...','..WWWWWWWWW...'];
+const LEGS = {
+  stand:['....LL.LL.....','....LL.LL.....','....BB.BB.....','....BBB.BBB...'],
+  walk: ['...LL...LL....','..LL.....LL...','..BB.....BB...','..BBB....BBB..'],
+  jump: ['...LL..LL.....','...BB..LL.....','.......BB.....','..............']};
+function mkSprite(rows){
+  const c = document.createElement('canvas'); c.width = 14; c.height = rows.length; const g = c.getContext('2d');
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (PAL[ch]) { g.fillStyle = PAL[ch]; g.fillRect(x, y, 1, 1); } }));
+  return c;
+}
+const SPR = {}; for (const k in LEGS) SPR[k] = mkSprite(BODY.concat(LEGS[k]));
+function drawMarina(g, frame, x, y, face, k){
+  k = k || 1; g.save(); g.imageSmoothingEnabled = false;
+  if (face < 0) { g.translate(x + 14 * k, y); g.scale(-k, k); } else { g.translate(x, y); g.scale(k, k); }
+  g.drawImage(SPR[frame], 0, 0); g.restore();
+}
+
+/* ============================================================
+   Audio: original chiptune + sfx (Web Audio)
+   ============================================================ */
+const NOTE = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const midi = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] ? 1 : 0); };
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+const CH = {C:[48,52,55], G:[43,47,50], Am:[45,48,52], F:[41,45,48], Dm:[50,53,57], Em:[40,43,47], E:[40,44,47], D:[50,54,57]};
+const SONGS = {
+  town:{bpm:132, chords:'C C Am Am Dm Dm G G C C F F G G C C', lead:
+    'E5:2 G5:2 C6:4 B5:2 A5:2 G5:4 | A5:2 C6:2 A5:2 G5:2 E5:4 -:4 | F5:2 A5:2 D6:4 C6:2 B5:2 A5:4 | G5:2 B5:2 D6:2 B5:2 G5:6 -:2 | ' +
+    'E5:2 G5:2 C6:4 E6:2 D6:2 C6:4 | A5:2 C6:2 F6:4 E6:2 D6:2 C6:4 | D6:2 E6:2 D6:2 B5:2 G5:2 A5:2 B5:4 | C6:6 -:2 G5:2 E5:2 C5:4'},
+  battle:{bpm:150, chords:'Am Am F F G G Em Em Am Am F F G G E E', lead:
+    'A5:2 A5:1 C6:1 E6:4 D6:2 C6:2 B5:2 A5:2 | C6:2 C6:1 A5:1 F5:4 A5:2 C6:2 F6:4 | B5:2 B5:1 D6:1 G6:4 F6:2 E6:2 D6:2 B5:2 | E6:6 D6:2 B5:4 G5:2 B5:2 | ' +
+    'A5:2 C6:2 E6:2 A6:2 G6:2 E6:2 C6:2 E6:2 | F6:4 E6:2 D6:2 C6:4 A5:4 | G5:2 B5:2 D6:2 G6:2 F6:2 D6:2 B5:2 D6:2 | E6:4 D6:2 B5:2 G#5:4 E5:4'},
+  catch:{bpm:160, chords:'G G G G C C C C G G Em Em Am D G G', lead:
+    'D6:2 B5:2 G5:2 B5:2 D6:2 G6:2 D6:4 | B5:2 D6:2 B5:2 G5:2 A5:2 B5:2 G5:4 | E6:2 C6:2 G5:2 C6:2 E6:2 G6:2 E6:4 | C6:2 E6:2 C6:2 G5:2 A5:2 C6:2 E6:4 | ' +
+    'D6:2 B5:2 G5:2 B5:2 D6:2 G6:2 B6:4 | G6:2 E6:2 B5:2 E6:2 G6:4 E6:4 | A5:2 C6:2 E6:2 C6:2 D6:2 F#6:2 A6:4 | G6:6 -:2 D6:2 B5:2 G5:4'},
+  party:{bpm:124, grand:true, chords:'C C G G Am Am F F C C G G F G C C', lead:
+    'G5:4 C6:4 E6:4 G6:4 | G6:3 F6:1 E6:2 D6:2 D6:8 | E6:4 C6:4 A5:4 C6:4 | A5:3 C6:1 F6:4 E6:4 D6:4 | ' +
+    'E6:2 G6:2 C7:4 B6:2 A6:2 G6:4 | D6:2 G6:2 B6:4 A6:2 G6:2 D6:4 | F6:2 A6:2 C7:2 A6:2 G6:2 B6:2 D7:4 | C7:8 G6:2 E6:2 C6:4'}
+};
+for (const k in SONGS) {
+  const s = SONGS[k]; s.ev = {}; let st = 0;
+  s.lead.replace(/\|/g, ' ').trim().split(/\s+/).forEach(tok => { const [n, l] = tok.split(':'); if (n !== '-') s.ev[st] = [midi(n), +l]; st += +l; });
+  s.len = st; s.ch = s.chords.split(' ');
+}
+const Snd = (() => {
+  let ac = null, master, music, noiseBuf, timer = null, song = null, step = 0, nextT = 0, muted = false, lastBoom = 0;
+  function init(){
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = muted ? 0 : .55; master.connect(ac.destination);
+      music = ac.createGain(); music.gain.value = .6; music.connect(master);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { ac = null; }
+  }
+  function tone(type, f, t, dur, vol, dest, f2){
+    if (!ac) return; const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + dur * .5); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + dur + .03);
+  }
+  function noise(t, dur, vol, hp, dest){
+    if (!ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf; s.loop = true; f.type = 'highpass'; f.frequency.value = hp;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    s.connect(f); f.connect(g); g.connect(dest || master); s.start(t, Math.random() * .5); s.stop(t + dur + .03);
+  }
+  function sched(){
+    if (!ac || !song) return; const sd = 60 / song.bpm / 4;
+    while (nextT < ac.currentTime + .15) {
+      const t = nextT, e = song.ev[step], ch = CH[song.ch[Math.floor(step / 8) % song.ch.length]];
+      if (e) { tone('square', hz(e[0]), t, e[1] * sd * .92, .075, music); if (song.grand) tone('square', hz(e[0] - 12), t, e[1] * sd * .92, .04, music); }
+      if (step % 4 === 0) tone('triangle', hz((step / 4) % 2 ? ch[2] : ch[0]), t, sd * 3.6, .2, music);
+      if (step % 2 === 0) { tone('square', hz(ch[(step / 2) % 3] + 12), t, sd * 1.4, .028, music); noise(t, .04, step % 4 === 0 ? .05 : .028, 7000, music); }
+      if (step % 8 === 0) tone('triangle', 130, t, .11, .3, music, 45);
+      if (step % 8 === 4) noise(t, .09, .07, 1800, music);
+      step = (step + 1) % song.len; nextT += sd;
+    }
+  }
+  const now = () => ac ? ac.currentTime : 0;
+  const seq = (type, notes, gap, dur, vol) => notes.forEach((n, i) => tone(type, hz(midi(n)), now() + i * gap, dur, vol));
+  return {
+    init,
+    play(name){ if (!ac) return; song = SONGS[name]; step = 0; nextT = ac.currentTime + .08; clearInterval(timer); timer = setInterval(sched, 40); },
+    stop(){ clearInterval(timer); timer = null; song = null; },
+    toggle(){ muted = !muted; if (master) master.gain.value = muted ? 0 : .55; return !muted; },
+    coin(){ seq('square', ['B5','E6'], .06, .12, .07); },
+    jump(){ tone('square', 280, now(), .13, .05, null, 620); },
+    ok(){ seq('square', ['C6','E6','G6','C7'], .07, .16, .08); },
+    bad(){ tone('square', 220, now(), .28, .07, null, 110); },
+    pick(){ seq('square', ['E5','A5'], .05, .09, .07); },
+    win(){ seq('square', ['G5','C6','E6','G6','E6','G6'], .11, .2, .08); },
+    tick(){ noise(now(), .025, .09, 4500); tone('square', 1400, now(), .02, .03); },
+    beep(n){ tone('square', n === 1 ? 784 : 523, now(), .3, .12); tone('triangle', n === 1 ? 392 : 261, now(), .3, .2); },
+    bell(){ for (let i = 0; i < 4; i++) { const t = now() + i * .55; tone('sine', 523, t, 1.6, .22); tone('sine', 1046, t, 1.2, .1); tone('sine', 1568, t, .8, .05); } },
+    boom(){ if (!ac || now() - lastBoom < .12) return; lastBoom = now(); noise(now(), .45, .13, 90); noise(now() + .1, .5, .04, 5000); },
+    open(){ seq('square', ['C5','E5','G5','C6','E6','G6','C7','E7','G7'], .08, .22, .07); noise(now() + .7, .6, .05, 6000); },
+    talk(){ tone('square', 150 + Math.random() * 50, now(), .05, .05); },
+    hoho(){ [196, 165, 131].forEach((f, i) => { tone('square', f, now() + i * .22, .18, .1); tone('triangle', f / 2, now() + i * .22, .18, .25); }); },
+    land(){ tone('triangle', 160, now(), .15, .3, null, 60); }
+  };
+})();
+
+/* ============================================================
+   Game state
+   ============================================================ */
+const S = {stage:'menu', aed:0, picks:[], lv:{}};
+const Cg = {t:60, run:false, items:[], sched:[], caught:0, score:0, total:50, aw:200};
+const fmt = n => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+let level = null, cam = 0, T = 0, ctrl = false, modal = false;
+const P = {x:30, y:0, vx:0, vy:0, ground:true, face:1, walk:0, auto:null};
+const keys = {l:false, r:false}; let jumpQ = false;
+let parts = [], rockets = [], sparks = [], snow = [];
+const F = {phase:'', t:0, n:9, clock:'23:59', gy:-999, gvy:0, lid:0, fw:0, tick:0, autoOpen:false};
+const TX = 320;              // big tree x in finale
+const GX = TX + 22;          // gift x
+const SPEED = 82, JUMP = 196, GRAV = 540;
+
+const matchPair = m => m < 4 ? [2 * m, 2 * m + 1] : m === 4 ? [S.picks[0], S.picks[1]] : m === 5 ? [S.picks[2], S.picks[3]] : [S.picks[4], S.picks[5]];
+const winner = () => BRANDS[S.picks[6]] || BRANDS[0];
+const roundName = m => m < 4 ? `1/4 ФИНАЛА · ${m + 1}/4` : m < 6 ? `ПОЛУФИНАЛ · ${m - 3}/2` : 'ФИНАЛ';
+
+/* ---------- level builders ---------- */
+const BCOL = [['#7a2b3a','#571c28'],['#1f5a4a','#143f33'],['#2b3f7a','#1d2c59'],['#6b4a2b','#4a321c'],['#4a2b6b','#331c4c']];
+function mkB(x, w, h, i, name){ return {x, w, h, col:BCOL[i % 5][0], dark:BCOL[i % 5][1], name, kind:i, state:'on', aw:i % 2 ? COL.em : COL.red}; }
+function coinRow(L, x, n, y, arc){ for (let k = 0; k < n; k++) L.coins.push({x:x + k * 13, y:y - (arc ? Math.round(Math.sin(k / (n - 1) * Math.PI) * arc) : 0), got:false}); }
+function mkBox(L, x, base, i){ L.boxes.push({x, w:16, h:14, base, col:[COL.red, COL.em, '#2b5fd9', '#b03ad9'][i % 4]}); }
+function emptyLevel(id){ return {id, w:0, buildings:[], lamps:[], trees:[], boxes:[], coins:[], triggers:[], gate:null}; }
+
+function buildLevel1(){            // 10 бутиков, ровно 20 монет
+  const L = emptyLevel('l1');
+  L.lamps.push(40); L.trees.push(118);
+  for (let i = 0; i < 10; i++) {
+    const bx = 170 + i * 204, b = mkB(bx, 110, 78 + (i % 2) * 10, i, SHOPS[i]);
+    L.buildings.push(b); L.triggers.push({x:bx + 84, type:'quiz', i, b, done:false});
+    const gx = bx + 110;
+    L.lamps.push(gx + 10); L.trees.push(gx + 76);
+    mkBox(L, gx + 26, 0, i); L.coins.push({x:gx + 34, y:-30, got:false});
+    L.coins.push({x:gx + 58, y:i % 2 ? -34 : -12, got:false});
+  }
+  L.gate = 170 + 10 * 204 + 10; L.w = L.gate + 90; L.lamps.push(L.gate + 60);
+  return L;
+}
+function buildCatch(){             // 60 секунд, 50 вещей по 10 AED
+  const L = emptyLevel('l2'); L.w = 4000;
+  for (let i = 0; i < 9; i++) L.buildings.push(mkB(1000 - 530 + i * 118, 110, 76 + (i * 7 % 3) * 8, i + 3, SHOPS[(i + 4) % 10]));
+  const aw = Math.min(W - 20, 250), half = aw / 2 - 12; L.lamps.push(1000 - aw / 2 - 5, 1000 + aw / 2 + 4);
+  const xs = []; let px = 0, sched = [];
+  for (let k = 0; k < 50; k++) { px = clamp(px + rnd(-95, 95), -half, half); xs.push(px); sched.push({t:1.5 + k * 1.12, x:px, type:k % 5, bad:false}); }
+  for (let k = 3; k < 49; k += 3) { const lo = Math.min(xs[k], xs[k + 1]) - 27, hi = Math.max(xs[k], xs[k + 1]) + 27, opts = [];
+    if (lo > -half) opts.push([-half, lo]); if (hi < half) opts.push([hi, half]);
+    if (opts.length) { const o = opts[Math.floor(Math.random() * opts.length)]; sched.push({t:1.5 + k * 1.12 + .56, x:rnd(o[0], o[1]), type:5, bad:true}); } }
+  sched.sort((a, b) => a.t - b.t);
+  Object.assign(Cg, {t:60, run:false, items:[], sched, caught:0, score:0, total:50, aw});
+  return L;
+}
+function buildLevel3(){            // 7 развилок, ровно 30 монет
+  const L = emptyLevel('l3');
+  L.lamps.push(40); L.trees.push(100); coinRow(L, 66, 2, -10);
+  for (let m = 0; m < 7; m++) {
+    const mx = 150 + m * 340;
+    const a = mkB(mx, 118, 84, m * 2, ''), b = mkB(mx + 126, 118, 92, m * 2 + 1, '');
+    a.match = m; a.side = 0; b.match = m; b.side = 1;
+    L.buildings.push(a, b); L.triggers.push({x:mx + 122, type:'vs', m, a, b, done:false});
+    coinRow(L, mx + 36, 3, -12, 20);
+    const gx = mx + 244;
+    L.lamps.push(gx + 12); L.trees.push(gx + 78);
+    mkBox(L, gx + 34, 0, m); L.coins.push({x:gx + 42, y:-30, got:false});
+  }
+  L.gate = 150 + 7 * 340 - 30; L.w = L.gate + 90;
+  return L;
+}
+function buildFinale(){
+  const L = emptyLevel('finale'); L.w = 2000;
+  L.buildings.push(mkB(TX - 196, 110, 86, 2, 'BOUTIQUE'));
+  const wb = mkB(TX + 46, 118, 92, 0, winner()); wb.state = 'win'; L.buildings.push(wb);
+  L.buildings.push(mkB(TX + 172, 110, 80, 1, 'LA MODE'), mkB(TX - 314, 110, 80, 4, 'ATELIER'));
+  L.lamps.push(TX - 110, TX + 62); L.tree = TX; L.tower = TX - 62;
+  return L;
+}
+function buildMenu(){
+  const L = emptyLevel('menu'); L.w = 4000;
+  for (let i = 0; i < 9; i++) L.buildings.push(mkB(1000 - 380 + i * 118, 110, 76 + (i * 7 % 3) * 8, i, SHOPS[i % 5]));
+  L.tree = 1000;
+  return L;
+}
+
+/* ============================================================
+   Drawing
+   ============================================================ */
+function drawSky(){
+  const bands = ['#060a22','#080d2c','#0a1035','#0e1644','#131d55','#192666','#213078','#2b3c8c'];
+  const bh = Math.ceil(GY / bands.length);
+  bands.forEach((c, i) => R(0, i * bh, W, bh + 1, c));
+  for (let i = 0; i < 90; i++) {
+    const sx = (hsh(i * 3 + 1) * (W + 60) - cam * .04) % (W + 60), sy = hsh(i * 3 + 2) * GY * .78;
+    if (Math.sin(T * (1 + hsh(i) * 2) + i) > -.55) R((sx + W + 60) % (W + 60) - 30, sy, 1, 1, hsh(i * 9) > .75 ? COL.gold : hsh(i * 5) > .5 ? '#f4f8ff' : '#8fa2e0');
+    if (i % 17 === 0 && Math.sin(T * 2 + i) > .7) { const x = (sx + W + 60) % (W + 60) - 30; R(x - 1, sy, 3, 1, '#f4f8ff'); R(x, sy - 1, 1, 3, '#f4f8ff'); }
+  }
+  // moon
+  const mx = W - 34, my = Math.max(22, GY * .16);
+  for (let y = -8; y <= 8; y++) { const hw = Math.round(Math.sqrt(64 - y * y)); R(mx - hw, my + y, hw * 2, 1, '#fff6cf'); }
+  for (let y = -7; y <= 7; y++) { const hw = Math.round(Math.sqrt(49 - y * y)); R(mx - hw + 4, my + y - 2, hw * 2, 1, '#080d2c'); }
+}
+function skyline(par, seed, col, win, base, vary, bw){
+  const off = cam * par, i0 = Math.floor(off / bw) - 1, i1 = i0 + Math.ceil(W / bw) + 2;
+  for (let i = i0; i <= i1; i++) {
+    const hh = base + Math.floor(hsh(i * 7 + seed) * vary), x = Math.round(i * bw - off), y = GY - hh;
+    R(x, y, bw - 1, hh, col); R(x - 1, y - 1, bw + 1, 2, '#8fa2e0');
+    if (hsh(i + seed * 3) > .55) { R(x + bw / 2 - 4, y - 5, 8, 5, col); R(x + bw / 2 - 5, y - 6, 10, 1, '#8fa2e0'); }
+    for (let wy = y + 5; wy < GY - 6; wy += 7) for (let k = 3; k < bw - 5; k += 6) if (hsh(i * 131 + wy * 17 + k + seed) > .6) R(x + k, wy, 2, 3, win);
+  }
+}
+function bName(b){ if (b.match == null) return b.name; const p = matchPair(b.match)[b.side]; return p == null ? '???' : BRANDS[p]; }
+function drawBuilding(b){
+  const x = Math.round(b.x - cam), w = b.w, h = b.h, y = GY - h;
+  if (x > W + 4 || x + w < -4) return;
+  R(x, y, w, h, b.col);
+  ctx.fillStyle = b.dark; for (let j = 8; j < h - 54; j += 6) for (let i = ((j / 6) % 2) * 5 + 3; i < w - 6; i += 10) ctx.fillRect(x + i, y + j, 4, 1);
+  R(x, y, 2, h, b.dark); R(x + w - 2, y, 2, h, b.dark);
+  const lit = b.state !== 'off';
+  // upper windows
+  const n = Math.floor((w - 14) / 24), x0 = x + Math.round((w - (n * 24 - 10)) / 2);
+  for (let k = 0; k < n; k++) { const wx = x0 + k * 24, wy = y + 12;
+    R(wx - 1, wy - 1, 16, 18, '#1a1030'); R(wx, wy, 14, 16, lit && hsh(b.x + k * 13) > .25 ? '#ffd76a' : '#33407a'); R(wx + 6, wy, 2, 16, '#1a1030'); R(wx, wy + 7, 14, 2, '#1a1030'); R(wx - 2, wy + 17, 18, 2, COL.snow); }
+  // sign
+  const sy = y + h - 55, nm = bName(b);
+  R(x + 4, sy, w - 8, 14, COL.gold); R(x + 5, sy + 1, w - 10, 12, '#1a1030');
+  text(nm, x + w / 2, sy + 3, lit ? (b.state === 'win' && Math.floor(T * 4) % 2 ? '#fff' : COL.gold) : '#5a6288');
+  // awning
+  const ay = y + h - 38;
+  for (let i = 0; i < w - 4; i += 6) { const c = (i / 6) % 2 ? COL.snow : b.aw; R(x + 2 + i, ay, 6, 6, c); R(x + 3 + i, ay + 6, 4, 2, c); }
+  R(x + 1, ay - 2, w - 2, 2, COL.snow); R(x + 4, ay - 3, w - 30, 1, COL.snow);
+  // display window
+  const wy = GY - 28, ww = w - 36;
+  R(x + 6, wy, ww, 26, '#2a1a10'); R(x + 8, wy + 2, ww - 4, 22, lit ? '#fff0c2' : '#232b55'); if (lit) R(x + 8, wy + 15, ww - 4, 9, '#ffd76a');
+  if (lit) {
+    const dx = x + 16; R(dx + 2, wy + 4, 2, 2, '#ffd9b8'); R(dx + 1, wy + 6, 4, 4, b.aw); R(dx, wy + 10, 6, 4, b.aw); R(dx - 1, wy + 14, 8, 6, b.aw); R(dx + 2, wy + 20, 2, 4, '#2a1a10');
+    const gx = x + 34; R(gx, wy + 13, 10, 8, '#3a2416'); R(gx + 2, wy + 10, 6, 1, '#3a2416'); R(gx + 2, wy + 10, 1, 3, '#3a2416'); R(gx + 7, wy + 10, 1, 3, '#3a2416'); R(gx + 4, wy + 15, 2, 2, COL.gold);
+    if (ww > 60) { const tx = x + 56; R(tx + 3, wy + 6, 2, 4, COL.em); R(tx + 2, wy + 10, 4, 4, COL.em); R(tx, wy + 14, 8, 5, COL.em); R(tx + 3, wy + 19, 2, 4, '#3a2416'); R(tx + 3, wy + 5, 2, 1, COL.gold); R(tx + 1, wy + 15, 1, 1, COL.red); R(tx + 5, wy + 12, 1, 1, COL.gold); }
+    if (ww > 76) { const px = x + 70; R(px, wy + 16, 8, 6, COL.red); R(px + 3, wy + 16, 2, 6, COL.gold); R(px, wy + 14, 8, 2, '#ff6a78'); }
+  }
+  R(x + 5, GY - 2, ww + 2, 2, COL.snow);
+  // door
+  const dx = x + w - 26; R(dx, GY - 30, 18, 30, '#2a1a10'); R(dx + 2, GY - 28, 14, 28, '#5a3418'); R(dx + 3, GY - 27, 12, 10, lit ? '#ffd76a' : '#33407a');
+  R(dx + 5, GY - 26, 8, 8, COL.em); R(dx + 7, GY - 24, 4, 4, lit ? '#ffd76a' : '#33407a'); R(dx + 8, GY - 19, 2, 2, COL.red); R(dx + 13, GY - 12, 2, 2, COL.gold);
+  // roof snow
+  R(x - 2, y - 5, w + 4, 6, COL.snow); R(x - 2, y, w + 4, 1, COL.snow2);
+  for (let i = 0; i < w; i += 5) if (hsh(b.x + i) > .45) R(x + i, y + 1, 3, 1 + Math.floor(hsh(b.x + i * 3) * 3), COL.snow);
+  // garland
+  for (let i = 4, k = 0; i < w - 3; i += 7, k++) {
+    const gy = y + 5 + (k % 2) * 2;
+    let on = lit && (k + Math.floor(T * 3)) % 3 !== 0, c = LIGHTS[k % 5];
+    if (b.state === 'win') { on = true; c = (k + Math.floor(T * 8)) % 2 ? COL.gold : '#fff'; }
+    if (on) { ctx.globalAlpha = .28; R(x + i - 1, gy - 1, 4, 4, c); ctx.globalAlpha = 1; }
+    R(x + i, gy, 2, 2, on ? c : '#2a2a4a');
+  }
+  if (!lit) { ctx.globalAlpha = .5; R(x - 2, y - 5, w + 4, h + 5, COL.ink); ctx.globalAlpha = 1; }
+}
+function drawGround(){
+  R(0, GY, W, H - GY, COL.snow3); R(0, GY, W, 9, COL.snow2); R(0, GY, W, 3, COL.snow);
+  const o = Math.floor(cam);
+  for (let x = -(o % 23) - 23; x < W; x += 23) { const i = Math.floor((x + o) / 23);
+    R(x + hsh(i) * 12, GY + 4 + hsh(i * 3) * 4, 6 + hsh(i * 5) * 8, 1, COL.snow);
+    R(x + hsh(i * 7) * 18, GY + 12 + hsh(i * 11) * (H - GY - 14), 5 + hsh(i * 2) * 10, 1, COL.snow2);
+    if (hsh(i * 13) > .6) R(x + 5, GY - 1, 9, 1, COL.snow); }
+}
+function drawLamp(wx){
+  const x = Math.round(wx - cam); if (x < -30 || x > W + 30) return;
+  ctx.globalAlpha = .1; R(x - 13, GY - 60, 28, 26, '#ffd76a'); ctx.globalAlpha = .14; R(x - 8, GY - 56, 18, 18, '#ffd76a'); ctx.globalAlpha = 1;
+  R(x, GY - 42, 2, 42, '#1a1030'); R(x - 2, GY - 3, 6, 3, '#1a1030');
+  R(x - 3, GY - 51, 8, 9, '#1a1030'); R(x - 2, GY - 50, 6, 7, '#ffe9a8'); R(x - 4, GY - 53, 10, 2, COL.snow); R(x - 1, GY - 55, 4, 2, COL.snow);
+}
+function drawStrings(L){
+  const a = L.lamps.slice().sort((p, q) => p - q);
+  for (let i = 0; i < a.length - 1; i++) {
+    const d = a[i + 1] - a[i]; if (d > 380) continue;
+    const n = Math.floor(d / 10);
+    for (let k = 1; k < n; k++) { const t = k / n, x = Math.round(a[i] + d * t - cam); if (x < -4 || x > W + 4) continue;
+      const y = GY - 50 + Math.round(Math.min(26, d * .09) * 4 * t * (1 - t)), on = (k + i + Math.floor(T * 2.5)) % 4 !== 0, c = LIGHTS[(k + i) % 5];
+      if (on) { ctx.globalAlpha = .25; R(x - 1, y - 1, 4, 4, c); ctx.globalAlpha = 1; }
+      R(x, y, 2, 2, on ? c : '#2a2a4a'); R(x, y - 1, 1, 1, '#1a1030'); }
+  }
+}
+function drawSmallTree(wx){
+  const x = Math.round(wx - cam); if (x < -20 || x > W + 20) return;
+  R(x - 1, GY - 4, 3, 4, '#3a2416');
+  for (let k = 0; k < 3; k++) for (let r = 0; r < 8; r++) { const hw = 2 + k * 2 + Math.floor(r * .6), y = GY - 28 + k * 6 + r; R(x - hw, y, hw * 2 + 1, 1, r > 5 ? '#0a6b4a' : COL.em); }
+  R(x - 3, GY - 22, 4, 1, COL.snow); R(x + 1, GY - 16, 5, 1, COL.snow); R(x - 6, GY - 10, 5, 1, COL.snow); R(x + 3, GY - 9, 4, 1, COL.snow);
+  R(x, GY - 30, 1, 2, COL.gold); R(x - 1, GY - 29, 3, 1, COL.gold);
+  [[-2, -19, 0], [2, -13, 1], [-4, -8, 2], [4, -6, 3]].forEach(o => R(x + o[0], GY + o[1], 1, 1, (o[2] + Math.floor(T * 2)) % 3 ? LIGHTS[o[2]] : '#fff'));
+}
+function drawBox(b){
+  const x = Math.round(b.x - cam), y = GY + b.base - b.h; if (x < -20 || x > W + 20) return;
+  R(x, y, b.w, b.h, b.col); R(x, y + b.h - 2, b.w, 2, 'rgba(0,0,0,.25)'); R(x + b.w / 2 - 2, y, 4, b.h, COL.gold); R(x, y + 5, b.w, 2, COL.gold);
+  R(x - 1, y - 2, b.w + 2, 3, COL.snow);
+}
+function drawGate(wx){
+  const x = Math.round(wx - cam); if (x < -40 || x > W + 40) return;
+  for (let s = 0; s < 2; s++) { const px = x + s * 36; for (let j = 0; j < 46; j += 4) R(px, GY - 46 + j, 4, 4, ((j / 4) + s) % 2 ? COL.red : COL.snow); R(px - 1, GY - 48, 6, 2, COL.snow); }
+  R(x + 4, GY - 44, 32, 12, '#1a1030'); R(x + 4, GY - 45, 32, 1, COL.gold); R(x + 4, GY - 32, 32, 1, COL.gold); text('GOAL', x + 20, GY - 42, Math.floor(T * 3) % 2 ? COL.gold : '#fff');
+  drawStar(x + 20, GY - 56, 4);
+}
+function drawStar(x, y, r){
+  const p = Math.floor(T * 4) % 2;
+  ctx.globalAlpha = .25; R(x - r - 3, y - r - 3, r * 2 + 7, r * 2 + 7, COL.gold); ctx.globalAlpha = 1;
+  R(x - r, y - 1, r * 2 + 1, 3, COL.gold); R(x - 1, y - r, 3, r * 2 + 1, COL.gold); R(x - 2, y - 2, 5, 5, COL.gold); R(x, y, 1, 1, '#fff');
+  if (p) { R(x - r - 2, y, 1, 1, '#fff'); R(x + r + 2, y, 1, 1, '#fff'); R(x, y - r - 2, 1, 1, '#fff'); R(x, y + r + 2, 1, 1, '#fff'); }
+}
+function drawCoin(c){
+  const x = Math.round(c.x - cam), y = GY + c.y + Math.round(Math.sin(T * 4 + c.x * .1) * 1.5); if (x < -8 || x > W + 8) return;
+  const w = [8, 6, 2, 6][Math.floor(T * 8 + c.x) % 4];
+  R(x - w / 2, y - 4, w, 8, '#b8860b'); if (w > 2) { R(x - w / 2 + 1, y - 3, w - 2, 6, COL.gold); R(x - w / 2 + 1, y - 3, 1, 3, '#fff3b0'); } else R(x - 1, y - 4, 2, 8, COL.gold);
+}
+function drawBigTree(wx){
+  const x = Math.round(wx - cam), base = GY - 5, rows = 90, top = base - rows;
+  R(x - 4, base, 8, 5, '#3a2416'); R(x - 9, GY - 1, 18, 1, COL.snow2);
+  const hw = r => Math.round(2 + Math.floor(r / 18) * 4.5 + (r % 18) * .75);
+  for (let r = 0; r < rows; r++) { const w = hw(r), y = top + r, e = r % 18;
+    R(x - w, y, w * 2 + 1, 1, e > 15 ? '#0a6b4a' : COL.em); R(x - w, y, Math.ceil(w * .55), 1, e > 15 ? '#075238' : '#0a6b4a'); R(x + w - 2, y, 3, 1, '#1fb07a');
+    if (e === 17 || e === 16) for (let k = -w; k <= w; k += 3) if (hsh(k * 7 + r) > .4) R(x + k, y + (e === 17 ? 1 : 0), 3, 1, COL.snow); }
+  // garlands of light
+  for (let t = 0; t < 5; t++) { const r0 = t * 18 + 5, w0 = hw(r0 + 5);
+    for (let k = -w0; k <= w0; k += 4) { const y = top + r0 + Math.round((k + w0) / (2 * w0 + 1) * 9), on = (k + t + Math.floor(T * 5)) % 3 !== 0;
+      if (Math.abs(k) <= hw(y - top) - 1) { if (on) { ctx.globalAlpha = .3; R(x + k - 1, y - 1, 3, 3, COL.gold); ctx.globalAlpha = 1; } R(x + k, y, 1, 1, on ? '#fff3b0' : '#b8860b'); } } }
+  // ornaments
+  for (let i = 0; i < 30; i++) { const r = 10 + Math.floor(hsh(i * 5 + 3) * 78), w = hw(r) - 3, ox = Math.round((hsh(i * 9 + 1) * 2 - 1) * w), c = [COL.red, COL.gold, '#5fd0ff', '#ff8ad8', '#f4f8ff'][i % 5];
+    const y = top + r, lit = Math.sin(T * 3 + i * 1.7) > 0;
+    if (lit) { ctx.globalAlpha = .3; R(x + ox - 2, y - 2, 6, 6, c); ctx.globalAlpha = 1; }
+    R(x + ox - 1, y - 1, 3, 3, c); R(x + ox - 1, y - 1, 1, 1, '#fff'); }
+  drawStar(x, top - 3, 5);
+}
+function drawTower(wx){
+  const x = Math.round(wx - cam), hh = Math.min(128, GY - 34), y = GY - hh, mid = F.clock === '00:00';
+  R(x - 24, y, 48, hh, '#3a3560'); R(x - 24, y, 3, hh, '#2a2648'); R(x + 21, y, 3, hh, '#2a2648');
+  ctx.fillStyle = '#2a2648'; for (let j = 46; j < hh - 4; j += 6) for (let i = ((j / 6) % 2) * 5 + 4; i < 42; i += 10) ctx.fillRect(x - 24 + i, y + j, 4, 1);
+  for (let r = 0; r < 20; r++) { const w = Math.round(28 - r * 1.4); R(x - w, y - 1 - r, w * 2, 1, r < 3 || r % 5 === 4 ? COL.snow : '#7a2b3a'); }
+  R(x - 1, y - 27, 2, 7, COL.gold); R(x - 28, y - 1, 56, 3, COL.snow);
+  // face
+  const cy = y + 20;
+  if (mid) { ctx.globalAlpha = .25 + .1 * Math.sin(T * 6); for (let yy = -18; yy <= 18; yy++) { const w = Math.round(Math.sqrt(324 - yy * yy)); R(x - w, cy + yy, w * 2, 1, COL.gold); } ctx.globalAlpha = 1; }
+  for (let yy = -14; yy <= 14; yy++) { const w = Math.round(Math.sqrt(196 - yy * yy)); R(x - w, cy + yy, w * 2, 1, COL.gold); }
+  for (let yy = -12; yy <= 12; yy++) { const w = Math.round(Math.sqrt(144 - yy * yy)); R(x - w, cy + yy, w * 2, 1, mid ? '#fff6cf' : COL.snow); }
+  [[0, -10], [10, 0], [0, 10], [-10, 0]].forEach(p => R(x + p[0] - 1, cy + p[1] - 1, 2, 2, '#1a1030'));
+  if (mid) { R(x - 1, cy - 9, 2, 10, '#1a1030'); R(x, cy - 6, 1, 6, COL.red); }
+  else { for (let k = 0; k < 9; k++) R(x - 1 - (k > 4 ? 1 : 0), cy - k, 2, 1, '#1a1030'); R(x, cy - 6, 2, 7, COL.red); }
+  R(x - 1, cy - 1, 3, 3, '#1a1030');
+  // digital plaque
+  R(x - 23, y + 38, 46, 14, COL.gold); R(x - 22, y + 39, 44, 12, '#0a0618');
+  text(F.clock, x, y + 41, mid ? (Math.floor(T * 4) % 2 ? '#fff' : COL.gold) : (Math.floor(T * 2) % 2 ? '#ff5a6a' : COL.red));
+  // lower windows + door
+  if (hh > 96) { R(x - 5, y + 60, 10, 16, '#1a1030'); R(x - 4, y + 61, 8, 14, '#ffd76a'); R(x - 1, y + 61, 2, 14, '#1a1030'); R(x - 6, y + 76, 12, 2, COL.snow); }
+  R(x - 8, GY - 22, 16, 22, '#1a1030'); R(x - 6, GY - 20, 12, 20, '#5a3418'); R(x - 6, GY - 24, 12, 2, '#1a1030');
+}
+function drawGift(){
+  if (F.gy < -900) return;
+  const x = Math.round(GX - cam), y = GY + Math.round(F.gy), sh = F.phase === 'opening' && F.t < .7 ? Math.round(Math.sin(T * 60) * 2) : (F.phase === 'ready' ? Math.round(Math.sin(T * 10) * .8) : 0);
+  const open = F.phase === 'opening' && F.t >= .7 || F.phase === 'cert' || F.phase === 'end';
+  if (open) { // light beam
+    for (let i = -3; i <= 3; i++) { ctx.globalAlpha = .1 + .08 * Math.abs(Math.sin(T * 9 + i * 2)); const w = 4 + Math.abs(i); R(x + i * 6 - w / 2, 0, w, y - 16, i % 2 ? COL.gold : '#fff6cf'); }
+    ctx.globalAlpha = .35; R(x - 16, y - 24, 32, 10, '#fff6cf'); ctx.globalAlpha = 1;
+  }
+  const bx = x - 12 + sh;
+  R(bx, y - 16, 24, 16, COL.red); R(bx, y - 16, 3, 16, '#a81d2b'); R(bx + 10, y - 16, 4, 16, COL.gold); R(bx, y - 3, 24, 3, 'rgba(0,0,0,.25)');
+  const ly = y - 21 - (open ? Math.min(40, F.lid) : 0), lx = bx - 2 + (open ? Math.min(26, F.lid * .7) : 0);
+  if (!open || F.lid < 60) { R(lx, ly, 28, 6, '#ff5a6a'); R(lx, ly + 4, 28, 2, COL.red); R(lx + 12, ly, 4, 6, COL.gold);
+    R(lx + 7, ly - 5, 6, 5, COL.gold); R(lx + 15, ly - 5, 6, 5, COL.gold); R(lx + 9, ly - 3, 2, 2, COL.red); R(lx + 17, ly - 3, 2, 2, COL.red); R(lx + 12, ly - 3, 4, 3, '#fff3b0'); }
+  if (F.phase === 'ready' || F.phase === 'gift') { const ay = y - 40 + Math.round(Math.sin(T * 6) * 2); R(x - 1, ay, 3, 6, COL.gold); R(x - 3, ay + 4, 7, 2, COL.gold); R(x - 2, ay + 6, 5, 1, COL.gold); R(x, ay + 7, 1, 1, COL.gold); }
+}
+function drawParts(){
+  for (const p of parts) R(p.x - cam, GY + p.y, p.s, p.s, p.c);
+}
+function drawFireworks(){
+  for (const r of rockets) { R(r.x, r.y, 1, 3, '#fff6cf'); R(r.x, r.y + 3, 1, 3, r.c); }
+  for (const s of sparks) { const a = s.life / s.max; if (a < .25 && Math.floor(T * 30) % 2) continue; const z = a > .6 ? 2 : 1; R(s.x, s.y, z, z, a > .8 ? '#fff' : s.c); }
+}
+function initSnow(){
+  const n = Math.round(W * H / (REDUCED ? 1400 : 420)); snow = [];
+  for (let i = 0; i < n; i++) snow.push({x:Math.random() * W, y:Math.random() * H, v:rnd(10, 34), p:Math.random() * 6, s:Math.random() > .8 ? 2 : 1});
+}
+function drawSnow(dt, dcam){
+  for (const f of snow) {
+    f.y += f.v * dt; f.x += Math.sin(T * 1.3 + f.p) * 9 * dt - dcam * (f.s > 1 ? .9 : .5);
+    if (f.y > H) { f.y = -2; f.x = Math.random() * W; } if (f.x < -2) f.x += W + 4; if (f.x > W + 2) f.x -= W + 4;
+    R(f.x, f.y, f.s, f.s, f.v > 24 ? '#fff' : '#c9d7f2');
+  }
+}
+function drawPlayer(){
+  const fr = !P.ground ? 'jump' : Math.abs(P.vx) > 1 && Math.floor(P.walk / 7) % 2 ? 'walk' : 'stand';
+  const bob = fr === 'stand' && Math.abs(P.vx) > 1 ? -1 : 0;
+  const x = Math.round(P.x - cam) - 7, y = GY + Math.round(P.y) - 23 + bob;
+  ctx.globalAlpha = .25; R(x + 2, GY - 1, 10, 2, '#1b2452'); ctx.globalAlpha = 1;
+  drawMarina(ctx, fr, x, y, P.face);
+  if (S.stage === 'l2') { const bx = x - 2; R(bx, GY - 20, 18, 2, '#e0a84a'); R(bx + 1, GY - 18, 16, 7, '#8a5a2b'); R(bx + 2, GY - 11, 14, 1, '#5a3418');
+    for (let i = 2; i < 16; i += 3) R(bx + i, GY - 18, 1, 7, '#b8823c'); R(bx + 1, GY - 15, 16, 1, '#b8823c'); }
+}
+function drawItem(it){
+  const x = Math.round(1000 + it.x - cam) - 5, y = Math.round(it.y), sp = Math.floor(T * 6 + it.x) % 3 === 0;
+  switch (it.type) {
+    case 0: R(x + 3, y, 5, 1, '#3a2416'); R(x + 2, y + 1, 1, 3, '#3a2416'); R(x + 8, y + 1, 1, 3, '#3a2416'); R(x, y + 4, 11, 7, '#ff5a8a'); R(x, y + 4, 11, 2, '#ff8ab0'); R(x + 4, y + 6, 3, 2, COL.gold); break; // сумка
+    case 1: R(x + 4, y, 3, 1, '#fff'); R(x + 3, y + 1, 5, 2, '#5fd0ff'); R(x + 4, y + 3, 3, 1, '#5fd0ff'); R(x + 2, y + 4, 7, 1, COL.gold); R(x + 1, y + 5, 2, 4, COL.gold); R(x + 8, y + 5, 2, 4, COL.gold); R(x + 2, y + 9, 7, 2, COL.gold); R(x + 3, y + 5, 5, 4, 'rgba(0,0,0,0)'); break; // кольцо
+    case 2: R(x + 4, y, 3, 2, COL.gold); R(x + 3, y + 2, 5, 1, '#b8860b'); R(x + 1, y + 3, 9, 8, '#ff8ad8'); R(x + 2, y + 4, 2, 5, '#ffc4ec'); R(x + 3, y + 6, 5, 3, '#fff'); break; // духи
+    case 3: R(x + 7, y + 1, 4, 5, COL.red); R(x + 1, y + 6, 10, 3, COL.red); R(x, y + 7, 3, 2, COL.red); R(x + 9, y + 9, 2, 2, '#a81d2b'); R(x, y + 9, 6, 1, '#a81d2b'); R(x + 8, y + 1, 2, 1, '#ff6a78'); break; // туфля
+    case 4: R(x + 1, y, 1, 3, COL.gold); R(x + 9, y, 1, 3, COL.gold); R(x + 2, y + 3, 1, 1, COL.gold); R(x + 8, y + 3, 1, 1, COL.gold); R(x + 3, y + 4, 5, 1, '#fff'); R(x + 2, y + 5, 7, 2, '#5fd0ff'); R(x + 3, y + 7, 5, 2, '#3fa0e0'); R(x + 4, y + 9, 3, 1, '#3fa0e0'); R(x + 5, y + 10, 1, 1, '#3fa0e0'); break; // кулон
+    default: R(x + 2, y + 2, 7, 8, '#1a1a22'); R(x + 1, y + 4, 9, 5, '#1a1a22'); R(x + 3, y + 3, 2, 2, '#55556a'); R(x + 6, y + 6, 2, 1, '#55556a'); R(x + 1, y + 1, 9, 10, 'rgba(255,60,60,.12)'); // уголёк
+  }
+  if (!it.bad && sp) { R(x + 9, y, 1, 3, '#fff'); R(x + 8, y + 1, 3, 1, '#fff'); }
+}
+let lastCam = 0;
+function render(dt){
+  const L = level;
+  drawSky();
+  skyline(.15, 11, '#101a4d', '#c9a94e', 26, 34, 22);
+  skyline(.35, 37, '#18235f', '#ffd76a', 14, 30, 30);
+  drawFireworks();
+  for (const b of L.buildings) drawBuilding(b);
+  if (L.tower != null) drawTower(L.tower);
+  drawGround();
+  drawStrings(L); for (const x of L.lamps) drawLamp(x);
+  for (const x of L.trees) drawSmallTree(x);
+  if (L.tree != null) drawBigTree(L.tree);
+  for (const b of L.boxes) drawBox(b);
+  if (L.gate != null) drawGate(L.gate);
+  for (const c of L.coins) if (!c.got) drawCoin(c);
+  if (L.id === 'finale') drawGift();
+  drawPlayer();
+  if (L.id === 'l2') for (const it of Cg.items) drawItem(it);
+  drawParts();
+  drawSnow(dt, cam - lastCam); lastCam = cam;
+}
+
+/* ============================================================
+   Update
+   ============================================================ */
+function burst(x, y, n, cols){ for (let i = 0; i < n; i++) parts.push({x, y, vx:rnd(-50, 50), vy:rnd(-90, -10), life:rnd(.3, .7), c:cols[i % cols.length], s:Math.random() > .6 ? 2 : 1}); }
+function updParts(dt){
+  parts = parts.filter(p => { p.life -= dt; p.vy += 220 * dt; p.x += p.vx * dt; p.y += p.vy * dt; return p.life > 0; });
+  rockets = rockets.filter(r => { r.y -= r.v * dt; if (r.y <= r.ty) { explode(r.x, r.y, r.c); return false; } return true; });
+  sparks = sparks.filter(s => { s.life -= dt; s.vy += 34 * dt; s.vx *= (1 - 1.6 * dt); s.vy *= (1 - 1.2 * dt); s.x += s.vx * dt; s.y += s.vy * dt; return s.life > 0; });
+}
+function rocket(x){ rockets.push({x:x == null ? rnd(14, W - 14) : x, y:GY - 10, ty:rnd(16, Math.max(40, GY * .55)), v:rnd(150, 210), c:FW[Math.floor(Math.random() * FW.length)]}); }
+function explode(x, y, c){
+  const n = REDUCED ? 18 : 44, ring = Math.random() > .5, c2 = FW[Math.floor(Math.random() * FW.length)], sp = rnd(48, 82);
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .1, v = ring ? sp : sp * rnd(.25, 1), m = rnd(.9, 1.6);
+    sparks.push({x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, life:m, max:m, c:i % 3 ? c : c2}); }
+  Snd.boom();
+}
+function updPlayer(dt){
+  let ax = 0;
+  if (ctrl && !modal) { if (keys.l) ax--; if (keys.r) ax++; }
+  if (P.auto != null) { const d = P.auto - P.x; if (Math.abs(d) < 2) { P.x = P.auto; P.auto = null; ax = 0; } else ax = Math.sign(d); }
+  P.vx = ax * (S.stage === 'l2' ? 128 : SPEED); if (ax) P.face = ax;
+  if (jumpQ && ctrl && !modal && P.ground && S.stage !== 'finale' && S.stage !== 'l2') { P.vy = -JUMP; P.ground = false; Snd.jump(); }
+  jumpQ = false;
+  P.vy += GRAV * dt; const oy = P.y; P.x += P.vx * dt; P.y += P.vy * dt;
+  if (S.stage === 'finale') P.x = clamp(P.x, TX - 15 - W / 2 - 20, TX - 15 + W / 2 - 8); else if (S.stage === 'l2') P.x = clamp(P.x, 1000 - Cg.aw / 2 + 8, 1000 + Cg.aw / 2 - 8); else P.x = clamp(P.x, 8, level.w - 8);
+  P.ground = false;
+  if (P.vy >= 0) for (const b of level.boxes) { const top = b.base - b.h; if (P.x > b.x - 3 && P.x < b.x + b.w + 3 && oy <= top + .5 && P.y >= top) { P.y = top; P.vy = 0; P.ground = true; } }
+  if (P.y >= 0) { P.y = 0; P.vy = 0; P.ground = true; }
+  P.walk += Math.abs(P.vx) * dt;
+}
+function addAed(n){ S.aed = clamp(S.aed + n, 0, MAX_AED); S.lv[S.stage] = (S.lv[S.stage] || 0) + n; $('hudCoins').textContent = '◉ ' + fmt(S.aed) + ' AED'; }
+function updCatch(dt){
+  cam = 1000 - W / 2; updPlayer(dt);
+  if (!Cg.run || modal) return;
+  Cg.t -= dt; const el = 60 - Cg.t, vy = (GY - 8) / 2.2;
+  while (Cg.sched.length && Cg.sched[0].t <= el) { const s = Cg.sched.shift(); Cg.items.push({x:s.x, y:-14, type:s.type, bad:s.bad}); }
+  Cg.items = Cg.items.filter(it => { it.y += vy * dt; const b = it.y + 11;
+    if (b >= GY - 20 && b <= GY - 8 && Math.abs(it.x - (P.x - 1000)) < 13) {
+      if (it.bad) { if (Cg.score > 0) { Cg.score -= 10; addAed(-10); } Snd.bad(); burst(P.x, -22, 12, ['#1a1a22', '#55556a']); }
+      else { Cg.caught++; Cg.score += 10; addAed(10); Snd.coin(); burst(P.x, -22, 8, [COL.gold, '#fff']); }
+      return false; }
+    if (b >= GY) { if (!it.bad) burst(1000 + it.x, -2, 6, [COL.snow, COL.snow2]); return false; }
+    return true; });
+  hudSub();
+  if (Cg.t <= 0) { Cg.t = 0; Cg.run = false; Cg.items = []; hudSub(); levelClear(); }
+}
+function updLevel(dt){
+  updPlayer(dt);
+  for (const c of level.coins) if (!c.got && Math.abs(P.x - c.x) < 9 && c.y > P.y - 27 && c.y < P.y + 4) { c.got = true; addAed(COIN); Snd.coin(); burst(c.x, c.y, 6, [COL.gold, '#fff3b0']); }
+  const tr = level.triggers.find(t => !t.done);
+  if (tr && P.x >= tr.x && !modal) { P.x = tr.x; P.vx = 0; keys.l = keys.r = false; tr.type === 'quiz' ? openQuiz(tr) : openVs(tr); }
+  if (!tr && level.gate != null && P.x >= level.gate + 18 && !modal) levelClear();
+  const target = P.x - W * .42; cam += (target - cam) * Math.min(1, dt * 8); cam = clamp(cam, 0, Math.max(0, level.w - W));
+}
+function fPhase(p){ F.phase = p; F.t = 0; }
+function updFinale(dt){
+  cam = TX - 15 - W / 2; F.t += dt;
+  updPlayer(dt);
+  const mid = F.clock === '00:00';
+  if (!mid) { F.tick += dt; if (F.tick >= 1) { F.tick = 0; if (F.phase !== 'count') Snd.tick(); } }
+  if (mid && !modal) { F.fw -= dt; if (F.fw <= 0) { rocket(); if (Math.random() > .6) rocket(); F.fw = rnd(.25, F.phase === 'midnight' ? .5 : .95); } }
+  switch (F.phase) {
+    case 'walkin': if (P.auto == null) { fPhase('wait'); hint('Главная площадь. До Нового года — одна минута…'); } break;
+    case 'wait': if (F.t > 3.2) { fPhase('count'); hint(''); } break;
+    case 'count': { const n = 5 - Math.floor(F.t);
+      if (n >= 1 && n !== F.n) { F.n = n; const c = $('count'); c.hidden = false; c.innerHTML = '<b>' + n + '</b>'; Snd.beep(n); }
+      if (F.t >= 5) { $('count').hidden = true; midnight(); } break; }
+    case 'midnight': if (F.t > 5) { fPhase('drop'); F.gy = -(GY + 20); F.gvy = 0; hint('Под ёлкой что-то появилось…'); } break;
+    case 'drop': F.gvy += 420 * dt; F.gy += F.gvy * dt;
+      if (Math.random() < .5) parts.push({x:GX + rnd(-8, 8), y:F.gy - 20, vx:rnd(-10, 10), vy:rnd(-30, 0), life:.5, c:COL.gold, s:1});
+      if (F.gy >= 0) { F.gy = 0; if (F.gvy > 120) { F.gvy = -F.gvy * .3; Snd.land(); burst(GX, -2, 14, [COL.snow, COL.snow2, COL.gold]); } else { F.gvy = 0; fPhase('gift'); ctrl = true; hint('Подойди к подарку'); } } break;
+    case 'gift': if (Math.abs(P.x - (GX - 20)) < 12 && P.auto == null) { if (F.autoOpen) openGift(); else { fPhase('ready'); hint('Нажми на подарок!'); } } break;
+    case 'ready': if (Math.abs(P.x - (GX - 20)) > 16) { fPhase('gift'); hint('Подойди к подарку'); } break;
+    case 'opening':
+      if (F.t >= .7) { F.lid += 90 * dt; if (Math.random() < .7) parts.push({x:GX + rnd(-10, 10), y:-18, vx:rnd(-40, 40), vy:rnd(-140, -40), life:rnd(.4, .9), c:Math.random() > .5 ? COL.gold : '#fff', s:Math.random() > .5 ? 2 : 1}); }
+      if (F.t >= 2.1) { fPhase('cert'); showCert(); } break;
+  }
+}
+function midnight(){
+  F.clock = '00:00'; fPhase('midnight'); F.fw = 0;
+  const fl = $('flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+  Snd.bell(); Snd.play('party');
+  for (let i = 0; i < 6; i++) setTimeout(() => rocket(W * (i + .5) / 6), i * 130);
+  const h = $('hny'); h.innerHTML = '';
+  const mk = (words, cls, d0) => { const row = document.createElement('div'); row.className = 'row ' + cls; let d = d0;
+    words.forEach(w => { const s = document.createElement('span'); s.className = 'word'; [...w].forEach(ch => { const i = document.createElement('i'); i.textContent = ch; i.style.animationDelay = `${d}s, ${d + .5}s`; d += .06; s.appendChild(i); }); row.appendChild(s); });
+    h.appendChild(row); return d; };
+  const d = mk(['HAPPY', 'NEW', 'YEAR'], '', .2); mk(['2027!'], 'yr', d + .15);
+  h.hidden = false;
+}
+function openGift(){ if (F.phase !== 'ready' && F.phase !== 'gift') return; fPhase('opening'); F.lid = 0; ctrl = false; keys.l = keys.r = false; P.face = 1; hint(''); Snd.open(); }
+function tryGift(){
+  if (S.stage !== 'finale') return;
+  if (F.phase === 'ready') openGift();
+  else if (F.phase === 'gift') { F.autoOpen = true; P.auto = GX - 20; }
+}
+
+/* ============================================================
+   UI: banners, quiz, battle
+   ============================================================ */
+function hint(s){ $('hintText').textContent = s; }
+function banner(html, btnText, cb, auto){
+  modal = true; const bx = $('bannerBox'); bx.innerHTML = html; $('banner').hidden = false;
+  let done = false; const close = () => { if (done) return; done = true; $('banner').hidden = true; modal = false; cb && cb(); };
+  if (btnText) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = btnText; b.onclick = close; bx.appendChild(b); setTimeout(() => { if (!done) b.focus(); }, 700); }
+  if (auto) { setTimeout(close, auto); $('banner').onclick = close; } else $('banner').onclick = null;
+}
+function openQuiz(tr){
+  modal = true; const q = QUIZ[tr.i], bx = $('dlgBox'); bx.innerHTML = ''; let tries = 0;
+  const e = document.createElement('p'); e.className = 'eyebrow'; e.textContent = `ВОПРОС ${tr.i + 1}/10 · FASHION QUIZ`;
+  const h = document.createElement('h2'); h.textContent = q.q;
+  const o = document.createElement('div'); o.className = 'opts';
+  const fb = document.createElement('p'); fb.className = 'fb'; fb.setAttribute('role', 'status');
+  q.a.forEach((a, i) => { const b = document.createElement('button'); b.className = 'btn alt'; b.textContent = a;
+    b.onclick = () => {
+      if (i === q.ok) { const win = [50, 25, 0][tries]; b.classList.add('yes'); fb.textContent = win ? `Верно! +${win} AED` : 'Верно! Но дирхамы за этот вопрос уже растаяли'; Snd.ok(); o.querySelectorAll('button').forEach(x => x.disabled = true);
+        setTimeout(() => { $('dlg').hidden = true; modal = false; tr.done = true; tr.b.state = 'win'; addAed(win); hudSub(); burst(P.x, -26, 24, [COL.gold, '#fff3b0', '#fff']); snap(); }, 850); }
+      else { tries++; b.classList.add('no'); b.disabled = true; fb.textContent = tries === 1 ? 'Почти! Вторая попытка стоит 25 AED' : 'Остался один вариант'; Snd.bad(); }
+    }; o.appendChild(b); });
+  bx.append(e, h, o, fb); $('dlg').hidden = false; if (document.activeElement) document.activeElement.blur();
+}
+function openVs(tr){
+  modal = true; const pr = matchPair(tr.m), bx = $('dlgBox'); bx.innerHTML = '';
+  const e = document.createElement('p'); e.className = 'eyebrow'; e.textContent = 'FASHION BATTLE · ' + roundName(tr.m);
+  const h = document.createElement('h2'); h.textContent = tr.m === 6 ? 'Финальная развилка. Какой бренд побеждает?' : 'Развилка! Какой бренд тебе ближе?';
+  const v = document.createElement('div'); v.className = 'vs';
+  const mk = side => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = BRANDS[pr[side]];
+    b.onclick = () => { S.picks[tr.m] = pr[side]; tr.done = true; (side ? tr.b : tr.a).state = 'win'; (side ? tr.a : tr.b).state = 'off';
+      $('dlg').hidden = true; modal = false; const wb = side ? tr.b : tr.a; burst(wb.x + wb.w / 2, -60, 30, FW);
+      if (tr.m === 6) Snd.win(); else Snd.pick(); hudSub(); snap(); };
+    return b; };
+  const s = document.createElement('span'); s.textContent = 'VS';
+  v.append(mk(0), s, mk(1)); bx.append(e, h, v); $('dlg').hidden = false; if (document.activeElement) document.activeElement.blur();
+}
+function hudSub(){
+  let t = '';
+  if (S.stage === 'l1') { const n = level.triggers.filter(x => x.done).length; t = n < 10 ? `ВОПРОС ${n + 1}/10` : 'К ФИНИШУ →'; }
+  else if (S.stage === 'l2') { const c = Math.ceil(Cg.t); t = `TIME ${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')} · ${Cg.caught}/${Cg.total}`; }
+  else if (S.stage === 'l3') { const m = S.picks.filter(x => x != null).length; t = m < 7 ? roundName(m) : '★ ' + winner(); }
+  if ($('hudSub').textContent !== t) $('hudSub').textContent = t;
+}
+function rank(){ const a = S.aed; return a >= MAX_AED ? 'Идеально! Ты абсолютная умничка' : a >= 1200 ? 'Ты большая умничка' : a >= 800 ? 'Ты умничка' : 'Ты всё равно моя умничка'; }
+function levelClear(){
+  ctrl = false; keys.l = keys.r = false; Snd.win(); const got = S.lv[S.stage] || 0;
+  if (S.stage === 'l1') banner(`<p class="eyebrow">LEVEL 1 CLEAR!</p><h2>CHRISTMAS FASHION TOWN</h2><p>За этот уровень: <b>${fmt(got)} из 700 AED</b></p><p>Всего в копилке: <b>${fmt(S.aed)} AED</b></p>`, 'Дальше', () => setStage('l2'));
+  else if (S.stage === 'l2') banner(`<p class="eyebrow">LEVEL 2 CLEAR!</p><h2>CATCH THE LUXURY</h2><p>Поймано вещей: <b>${Cg.caught} из ${Cg.total}</b></p><p>За этот уровень: <b>${fmt(got)} из 500 AED</b></p><p>Всего в копилке: <b>${fmt(S.aed)} AED</b></p>`, 'Дальше', () => setStage('l3'));
+  else banner(`<p class="eyebrow">FASHION BATTLE WINNER</p><h2>${esc(winner())}</h2><p>Твой итог: <b>${fmt(S.aed)} из ${fmt(MAX_AED)} AED</b>. ${rank()}!</p><p>До полуночи совсем чуть-чуть — пора на главную площадь!</p>`, 'К ёлке', () => setStage('finale'));
+}
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function setStage(st, fresh){
+  S.stage = st; parts = []; rockets = []; sparks = []; modal = false; ctrl = false; keys.l = keys.r = false;
+  P.x = 30; P.y = 0; P.vx = P.vy = 0; P.face = 1; P.auto = null; cam = 0;
+  for (const id of ['menu','hud','banner','dlg','count','hny','cert','end','santa']) $(id).hidden = true; St.on = false;
+  $('pad').hidden = st === 'menu'; $('pJ').style.visibility = st === 'finale' || st === 'l2' ? 'hidden' : '';
+  hint('');
+  if (st === 'menu') { level = buildMenu(); $('menu').hidden = false; S.aed = 0; S.picks = []; S.lv = {}; Snd.stop(); }
+  else { $('hud').hidden = false; S.lv[st] = 0; addAed(0); }
+  if (st === 'l1') {
+    level = buildLevel1(); $('hudLevel').textContent = 'LEVEL 1'; hudSub(); Snd.play('town');
+    const rules = () => banner('<p class="eyebrow">LEVEL 1 · ПРАВИЛА</p><h2>CHRISTMAS FASHION TOWN</h2><ul><li>В городе 10 бутиков, в каждом — вопрос о моде.</li><li>Верно с первого раза — <b>50 AED</b>, со второго — <b>25 AED</b>.</li><li>По дороге собирай монеты: каждая — <b>10 AED</b>. Часть висит высоко — прыгай, в том числе с подарочных коробок.</li><li>Максимум за уровень — <b>700 AED</b>.</li></ul>', 'Вперёд', () => { ctrl = true; hint(document.body.classList.contains('touch') ? '' : '← → идти · ПРОБЕЛ прыжок'); setTimeout(() => { if (S.stage === 'l1') hint(''); }, 5000); });
+    if (fresh) banner(`<p class="eyebrow">КАК ИГРАТЬ</p><h2>НОВОГОДНЕЕ ПРИКЛЮЧЕНИЕ</h2><p>Впереди три уровня и новогодняя полночь. Всё, что ты заработаешь, превратится в настоящие дирхамы на твоём подарочном сертификате.</p><ul><li>Уровень 1 — модная викторина: до <b>700 AED</b></li><li>Уровень 2 — лови брендовые вещи: до <b>500 AED</b></li><li>Уровень 3 — битва брендов: до <b>300 AED</b></li></ul><p>Максимум — <b>${fmt(MAX_AED)} AED</b>. Чем больше монет соберёшь, тем большей умничкой будешь!</p>`, 'Понятно', rules); else rules();
+  } else if (st === 'l2') {
+    level = buildCatch(); $('hudLevel').textContent = 'LEVEL 2'; hudSub(); Snd.play('catch'); P.x = 1000; cam = 1000 - W / 2;
+    banner('<p class="eyebrow">LEVEL 2 · ПРАВИЛА</p><h2>CATCH THE LUXURY</h2><ul><li>С неба падают сумки, кольца, духи, туфли и кулоны. Бегай влево-вправо и лови их в корзину.</li><li>У тебя ровно <b>1 минута</b> и 50 вещей. Каждая пойманная — <b>10 AED</b>.</li><li>Чёрные угольки не лови: каждый отнимает <b>10 AED</b>.</li><li>Максимум за уровень — <b>500 AED</b>.</li></ul>', 'Ловлю', () => { ctrl = true; Cg.run = true; });
+  } else if (st === 'l3') {
+    level = buildLevel3(); $('hudLevel').textContent = 'LEVEL 3'; hudSub(); Snd.play('battle');
+    banner('<p class="eyebrow">LEVEL 3 · ПРАВИЛА</p><h2>NEW YEAR FASHION BATTLE</h2><ul><li>На каждой из 7 развилок — два бренда. Выбирай сердцем: неправильных ответов здесь нет.</li><li>Бренд, который дойдёт до финала, — тот самый, на который ты потратишь свои дирхамы.</li><li>По пути осталось 30 монет по <b>10 AED</b> — ещё до <b>300 AED</b>.</li></ul>', 'В бой', () => { ctrl = true; });
+  } else if (st === 'finale') {
+    if (S.picks.filter(x => x != null).length < 7) S.picks = [0, 2, 4, 6, 0, 4, 0];
+    level = buildFinale(); $('hudLevel').textContent = 'FINALE'; $('hudSub').textContent = 'THE MIDNIGHT SURPRISE'; Snd.stop();
+    Object.assign(F, {phase:'walkin', t:0, n:9, clock:'23:59', gy:-999, gvy:0, lid:0, fw:0, tick:0, autoOpen:false});
+    cam = TX - 15 - W / 2; P.x = cam - 16; P.auto = TX - 38;
+  }
+  snap();
+}
+
+/* ============================================================
+   Certificate
+   ============================================================ */
+let certCanvas = null;
+function renderCert(brand){
+  const K = 4, LW = 270, LH = 360, c = document.createElement('canvas'); c.width = LW * K; c.height = LH * K;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x * K), Math.round(y * K), Math.round(w * K), Math.round(h * K)); };
+  const tx = (s, x, y, size, col, sh) => { g.font = `${size * K}px "Press Start 2P", monospace`; g.textAlign = 'center'; g.textBaseline = 'top';
+    if (sh) { g.fillStyle = sh; g.fillText(s, (x + size / 8) * K, (y + size / 8) * K); } g.fillStyle = col; g.fillText(s, x * K, y * K); };
+  ['#060a22','#080d2c','#0a1035','#0e1644','#131d55','#192666'].forEach((col, i) => r(0, i * 60, LW, 60, col));
+  for (let i = 0; i < 120; i++) r(8 + hsh(i * 3) * (LW - 16), 8 + hsh(i * 3 + 1) * (LH - 16), 1, 1, hsh(i * 7) > .7 ? COL.gold : '#8fa2e0');
+  for (let i = 0; i < 40; i++) { const x = 12 + hsh(i * 11) * (LW - 26), y = 14 + hsh(i * 13) * (LH - 60); if (y < 26 || y > 246) r(x, y, 2, 2, '#fff'); }
+  // frame
+  r(4, 4, LW - 8, 3, COL.gold); r(4, LH - 7, LW - 8, 3, COL.gold); r(4, 4, 3, LH - 8, COL.gold); r(LW - 7, 4, 3, LH - 8, COL.gold);
+  r(9, 9, LW - 18, 1, COL.red); r(9, LH - 10, LW - 18, 1, COL.red); r(9, 9, 1, LH - 18, COL.red); r(LW - 10, 9, 1, LH - 18, COL.red);
+  [[2, 2], [LW - 9, 2], [2, LH - 9], [LW - 9, LH - 9]].forEach(p => { r(p[0], p[1], 7, 7, COL.gold); r(p[0] + 2, p[1] + 2, 3, 3, COL.red); });
+  // garland
+  for (let i = 0; i < 25; i++) { const t = (i % 6) / 5, x = 15 + i * 10, y = 13 + Math.round(4 * 4 * t * (1 - t) * .9); r(x - 1, y - 1, 4, 4, 'rgba(255,255,255,.18)'); r(x, y, 2, 2, LIGHTS[i % 5]); }
+  // snow ground + decorations
+  r(10, LH - 22, LW - 20, 12, COL.snow3); r(10, LH - 24, LW - 20, 4, COL.snow); for (let i = 0; i < 20; i++) r(12 + hsh(i * 17) * (LW - 30), LH - 18 + hsh(i) * 6, 6, 1, COL.snow);
+  const tree = (x, by) => { r(x - 1, by - 4, 3, 4, '#3a2416'); for (let k = 0; k < 4; k++) for (let rr = 0; rr < 9; rr++) { const hw = 2 + k * 3 + Math.floor(rr * .7); r(x - hw, by - 42 + k * 8 + rr, hw * 2 + 1, 1, rr > 6 ? '#0a6b4a' : COL.em); }
+    for (let i = 0; i < 9; i++) { const rr = 6 + hsh(i * 5 + x) * 30, hw = 1 + rr * .32; r(x + Math.round((hsh(i * 3 + x) * 2 - 1) * hw), by - 42 + rr, 2, 2, [COL.red, COL.gold, '#5fd0ff'][i % 3]); }
+    r(x - 2, by - 45, 5, 1, COL.gold); r(x, by - 47, 1, 5, COL.gold); r(x - 6, by - 26, 5, 1, COL.snow); r(x + 2, by - 18, 6, 1, COL.snow); r(x - 9, by - 10, 6, 1, COL.snow); };
+  tree(38, LH - 23);
+  r(52, LH - 35, 13, 11, COL.red); r(57, LH - 35, 3, 11, COL.gold); r(51, LH - 37, 15, 3, '#ff5a6a'); r(57, LH - 37, 3, 3, COL.gold);
+  drawMarina(g, 'stand', 206 * K, (LH - 23 - 46) * K, -1, 2 * K);
+  r(236, LH - 33, 11, 9, COL.em); r(240, LH - 33, 3, 9, COL.gold); r(235, LH - 35, 13, 3, '#1fb07a');
+  // text
+  tx("MARINA'S", 135, 30, 8, COL.snow);
+  tx('NEW YEAR GIFT', 135, 44, 16, COL.gold, COL.red);
+  r(60, 67, 150, 1, COL.gold); r(133, 65, 5, 5, COL.gold);
+  const amount = fmt(S.aed) + ' AED'; tx(amount, 135, 78, 24, COL.snow, COL.red);
+  r(18, 112, 234, 42, COL.gold); r(20, 114, 230, 38, '#0a0618'); r(22, 116, 226, 34, '#0b3d2e');
+  tx('FASHION BATTLE WINNER', 135, 120, 8, '#3fe0a0');
+  const bs = brand.length > 13 ? 8 : 16; tx(brand, 135, bs === 16 ? 132 : 136, bs, COL.gold, '#0a0618');
+  ['«Пусть в новом году сбываются', 'даже самые маленькие желания.', 'А первое ты уже выбрала сама».'].forEach((l, i) => tx(l, 135, 166 + i * 14, 8, COL.snow, '#060a22'));
+  tx('С Новым годом, любимая!', 135, 216, 8, COL.gold, '#060a22');
+  tx('Твой Ромео', 126, 232, 8, COL.snow, '#060a22');
+  const hx = 174, hy = 231; ['.RR.RR.', 'RRRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'R') r(hx + x, hy + y, 1, 1, '#ff5a6a'); }));
+  // QR
+  const qs = 76, qx = (LW - qs) / 2, qy = 250;
+  r(qx - 5, qy - 5, qs + 10, qs + 10, COL.gold); r(qx - 3, qy - 3, qs + 6, qs + 6, '#fff');
+  let drawn = false;
+  try {
+    if (window.qrcode) {
+      if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+      const q = qrcode(0, 'M'); q.addData(`MARINA'S NEW YEAR GIFT 2027\n${amount} · ${brand}\nС Новым годом, любимая!\nТвой Ромео ♡`, 'Byte'); q.make();
+      const n = q.getModuleCount(), px = Math.floor(qs * K / n), o = Math.floor((qs * K - px * n) / 2);
+      g.fillStyle = '#060a22'; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(qx * K + o + x * px, qy * K + o + y * px, px, px);
+      drawn = true;
+    }
+  } catch (e) {}
+  if (!drawn) ['.RR.RR.', 'RRRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'R') r(qx + 10 + x * 8, qy + 14 + y * 8, 8, 8, COL.red); }));
+  return c;
+}
+async function showCert(){
+  try { await document.fonts.load('32px "Press Start 2P"', 'Привет ABC «»'); } catch (e) {}
+  certCanvas = renderCert(winner());
+  $('certImg').src = certCanvas.toDataURL('image/png');
+  $('hny').hidden = true; $('certNote').textContent = 'Псс… нажми на QR-код'; $('pad').hidden = true; $('cert').hidden = false; Snd.ok();
+  setTimeout(() => $('saveBtn').focus(), 1100);
+}
+/* ---------- Дед Роман: секрет в QR-коде ---------- */
+const St = {on:false, talk:false, wink:false, hearts:[], t:0, timer:null, step:0};
+function drawSanta(){
+  const g = $('santaCv').getContext('2d'), t = St.t; g.clearRect(0, 0, 64, 56);
+  const bob = Math.round(Math.sin(t * 3) * (St.talk ? 1 : .6));
+  const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(12 + x, 8 + y + bob, w, h); };
+  const SK = '#f2c6a0', SK2 = '#dba27c', HR = '#3a2a1c', BD = '#33221a', BD2 = '#4a3424', RD = '#d92b3a', RD2 = '#a81d2b', WH = '#f4f8ff', WH2 = '#c9d7f2';
+  // тулуп
+  r(2, 38, 36, 10, RD); r(2, 38, 3, 10, RD2); r(35, 38, 3, 10, RD2); r(9, 36, 22, 4, WH); r(9, 39, 22, 1, WH2); r(18, 40, 4, 8, WH);
+  // лицо
+  r(10, 15, 20, 14, SK); r(8, 19, 2, 5, SK); r(30, 19, 2, 5, SK); r(8, 22, 1, 2, SK2); r(31, 22, 1, 2, SK2);
+  r(8, 14, 3, 6, HR); r(29, 14, 3, 6, HR);
+  r(12, 18, 6, 2, HR); r(22, 18, 6, 2, HR); r(12, 17, 2, 1, HR); r(26, 17, 2, 1, HR);
+  const blink = (t % 3.4) > 3.25;
+  if (blink) { r(13, 22, 4, 1, HR); } else { r(13, 21, 4, 2, WH); r(14, 21, 2, 2, '#6f8fae'); r(15, 21, 1, 1, '#1a1433'); }
+  if (blink || St.wink) { r(23, 22, 4, 1, HR); if (St.wink) r(22, 21, 1, 1, HR); } else { r(23, 21, 4, 2, WH); r(24, 21, 2, 2, '#6f8fae'); r(25, 21, 1, 1, '#1a1433'); }
+  r(19, 21, 2, 4, SK2); r(18, 24, 4, 2, '#e8ad88'); r(11, 24, 3, 2, '#f09a8c'); r(26, 24, 3, 2, '#f09a8c');
+  // борода и усы
+  r(9, 22, 2, 6, BD); r(29, 22, 2, 6, BD); r(8, 26, 24, 9, BD); r(10, 35, 20, 3, BD); r(13, 38, 14, 2, BD); r(16, 40, 8, 1, BD);
+  r(13, 26, 14, 2, BD2); r(12, 27, 3, 2, BD2); r(25, 27, 3, 2, BD2); r(11, 31, 1, 3, BD2); r(28, 30, 1, 4, BD2); r(16, 36, 1, 2, BD2); r(23, 35, 1, 3, BD2);
+  const open = St.talk ? Math.floor(t * 9) % 2 : 0;
+  if (open) { r(17, 29, 6, 4, '#5a1420'); r(18, 32, 4, 1, '#ff6a78'); r(17, 29, 6, 1, WH); } else if (St.wink) { r(16, 29, 8, 1, '#5a1420'); r(17, 30, 6, 1, '#ff6a78'); r(15, 28, 1, 1, '#5a1420'); r(24, 28, 1, 1, '#5a1420'); } else r(17, 29, 6, 1, '#b8545c');
+  [[10, 29], [14, 33], [27, 32], [21, 36], [12, 36], [25, 28]].forEach(p => r(p[0], p[1], 1, 1, WH));
+  // шапка
+  r(13, 1, 14, 3, RD); r(11, 4, 18, 3, RD); r(9, 7, 22, 4, RD); r(9, 7, 3, 4, RD2); r(27, 2, 5, 3, RD); r(30, 4, 5, 4, RD); r(32, 7, 4, 3, RD2);
+  const pb = Math.round(Math.sin(t * 6) * (St.talk ? 1 : 0)); r(31, 9 + pb, 6, 6, WH); r(31, 14 + pb, 6, 1, WH2);
+  r(6, 11, 28, 5, WH); r(6, 15, 28, 1, WH2); r(8, 10, 24, 1, WH);
+  // сердечки
+  const H = ['.RR.RR.', 'RRRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'];
+  for (const h of St.hearts) H.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'R') { g.fillStyle = h.c; g.fillRect(Math.round(h.x) + x, Math.round(h.y) + y, 1, 1); } }));
+}
+function santaLoop(ts){
+  if (!St.on) return; const dt = 1 / 60; St.t += dt;
+  if (St.wink && Math.random() < .12) St.hearts.push({x:rnd(0, 57), y:58, v:rnd(14, 30), c:Math.random() > .3 ? '#ff5a6a' : COL.gold});
+  St.hearts = St.hearts.filter(h => { h.y -= h.v * dt; h.x += Math.sin(St.t * 3 + h.v) * .2; return h.y > -8; });
+  drawSanta(); requestAnimationFrame(santaLoop);
+}
+function santaSay(txt, done){
+  const el = $('santaText'); let i = 0; el.textContent = ''; St.talk = true; clearInterval(St.timer);
+  St.timer = setInterval(() => { i++; el.textContent = txt.slice(0, i); if (i % 3 === 0 && txt[i - 1] !== ' ') Snd.talk();
+    if (i >= txt.length) { clearInterval(St.timer); St.talk = false; done && setTimeout(() => St.on && done(), 900); } }, 45);
+}
+function santaBtn(label, fn){ const b = $('santaBtn'); b.textContent = label; b.hidden = false; b.onclick = () => { b.hidden = true; fn(); }; }
+function openSanta(){
+  Object.assign(St, {on:true, talk:false, wink:false, hearts:[], t:0}); $('santaBtn').hidden = true; $('santa').hidden = false; modal = true;
+  Snd.hoho(); requestAnimationFrame(santaLoop);
+  santaSay('Хо-хо-хо! Я Дед Роман!', () => santaSay('Хочешь получить свой подарок? Тогда расскажи стишок! Хо-хо-хо!', () => santaBtn('Я рассказала стишок', () => {
+    Snd.hoho(); setTimeout(() => Snd.win(), 700); St.wink = true; for (let i = 0; i < 5; i++) setTimeout(() => rocket(), i * 250);
+    santaSay('Хо-хо-хо! Браво! Лучший стишок за весь 2027 год. Подарок твой! А Деду Роману за это положен поцелуй.', () => santaBtn('Целую и забираю подарок', closeSanta));
+  })));
+}
+function closeSanta(){ St.on = false; clearInterval(St.timer); $('santa').hidden = true; modal = false; }
+$('qrBtn').onclick = openSanta;
+addEventListener('keydown', e => { if (e.code === 'Escape' && St.on) closeSanta(); });
+
+let downloads = null;
+if (window.claude && claude.use) claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+$('saveBtn').onclick = async () => {
+  const note = $('certNote'), manual = 'Чтобы сохранить сертификат, нажми на него и удерживай, затем выбери «Сохранить изображение». Или просто сделай скриншот.';
+  if (!certCanvas) return;
+  if (!downloads) { note.textContent = manual; return; }
+  try {
+    const blob = await new Promise(res => certCanvas.toBlob(res, 'image/png'));
+    await downloads.save({filename:'marina-new-year-gift-2027.png', data:blob});
+    note.textContent = 'Сертификат сохранён.';
+  } catch (e) { note.textContent = e && e.code === 'declined' ? 'Сохранение отменено. Нажми кнопку ещё раз, когда захочешь.' : manual; }
+};
+$('closeCert').onclick = () => { $('cert').hidden = true; $('end').hidden = false; F.phase = 'end'; };
+$('againCert').onclick = () => { $('end').hidden = true; $('cert').hidden = false; F.phase = 'cert'; };
+$('replay').onclick = () => setStage('menu');
+
+/* ============================================================
+   Input
+   ============================================================ */
+addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = true;
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = true;
+  else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') { if (!e.repeat) jumpQ = true; if (S.stage === 'finale' && !modal && e.target === document.body) tryGift(); if (e.target === document.body) e.preventDefault(); }
+  else if (e.code === 'Enter' && e.target === document.body) { if (S.stage === 'menu') $('startBtn').click(); else tryGift(); }
+});
+addEventListener('keyup', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = false;
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = false;
+});
+addEventListener('blur', () => { keys.l = keys.r = false; });
+function hold(id, on, off){ const b = $(id);
+  const dn = e => { e.preventDefault(); b.classList.add('on'); on(); }, up = e => { e.preventDefault(); b.classList.remove('on'); off && off(); };
+  b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up); b.addEventListener('contextmenu', e => e.preventDefault()); }
+hold('pL', () => keys.l = true, () => keys.l = false);
+hold('pR', () => keys.r = true, () => keys.r = false);
+hold('pJ', () => jumpQ = true);
+addEventListener('touchstart', () => document.body.classList.add('touch'), {once:true, passive:true});
+if (matchMedia('(hover: none) and (pointer: coarse)').matches) document.body.classList.add('touch');
+cv.addEventListener('pointerdown', e => {
+  if (S.stage !== 'finale') return;
+  const x = (e.clientX - OX) / SC + cam, y = (e.clientY - OY) / SC;
+  if (Math.abs(x - GX) < 34 && y > GY - 62) tryGift();
+});
+$('startBtn').onclick = async () => { if (S.stage !== 'menu') return; Snd.init(); try { await Promise.race([document.fonts.load('8px "Press Start 2P"', 'Привет ABC'), new Promise(r => setTimeout(r, 1500))]); } catch (e) {} setStage('l1', true); };
+$('snd').onclick = () => { Snd.init(); const on = Snd.toggle(); $('snd').textContent = on ? '♪ ON' : '♪ OFF'; $('snd').setAttribute('aria-pressed', on); };
+addEventListener('pointerdown', () => Snd.init(), {passive:true});
+
+/* ============================================================
+   Loop + boot
+   ============================================================ */
+let lastT = 0;
+function frame(ts){
+  const dt = Math.min(.05, (ts - lastT) / 1000 || 0); lastT = ts; T += dt;
+  if (S.stage === 'menu') {
+    const tx = W > 260 ? W * .76 : W * .5; cam = 1000 - tx;
+    P.x = 1000 - 34; P.y = 0; P.vx = 0; P.ground = true; P.face = 1;
+    if (!REDUCED && Math.random() < dt * .5) rocket();
+  } else if (S.stage === 'finale') updFinale(dt);
+  else if (S.stage === 'l2') updCatch(dt);
+  else updLevel(dt);
+  updParts(dt);
+  render(dt);
+  requestAnimationFrame(frame);
+}
+function snap(){ /* state is read lazily by the snapshot callback */ }
+function start(d){
+  resize(); addEventListener('resize', resize);
+  d = d || {};
+  if (['l1','l2','l3','finale'].includes(d.stage)) { S.picks = d.stage === 'finale' && Array.isArray(d.picks) ? d.picks.slice(0, 7) : []; S.aed = d.stage === 'l1' ? 0 : clamp(d.aed | 0, 0, MAX_AED); const a = S.aed; setStage(d.stage); S.aed = a; addAed(0); }
+  else setStage('menu');
+  requestAnimationFrame(frame);
+  if (document.fonts && document.fonts.load) document.fonts.load('8px "Press Start 2P"', 'Привет ABC').catch(() => {});
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({stage:S.stage, aed:S.aed - (S.lv[S.stage] || 0), picks:S.picks}));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+window.__mq = {S, F, P, Cg, setStage};
+</script>
+</body>
+</html>
