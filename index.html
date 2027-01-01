@@ -997,7 +997,16 @@ if (window.claude && claude.use) claude.use('downloads').then(d => { downloads =
 $('saveBtn').onclick = async () => {
   const note = $('certNote'), manual = 'Чтобы сохранить сертификат, нажми на него и удерживай, затем выбери «Сохранить изображение». Или просто сделай скриншот.';
   if (!certCanvas) return;
-  if (!downloads) { note.textContent = manual; return; }
+  if (!downloads) {
+    let framed = true; try { framed = window.top !== window.self; } catch (e) {}
+    if (framed) { note.textContent = manual; return; }           // внутри Claude без права на скачивание
+    try {                                                        // обычный сайт: скачиваем PNG напрямую
+      const blob = await new Promise(res => certCanvas.toBlob(res, 'image/png')), url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = 'marina-new-year-gift-2027.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      note.textContent = 'Сертификат скачивается. Если файла нет — нажми на сертификат и удерживай, затем выбери «Сохранить изображение».';
+    } catch (e) { note.textContent = manual; }
+    return;
+  }
   try {
     const blob = await new Promise(res => certCanvas.toBlob(res, 'image/png'));
     await downloads.save({filename:'marina-new-year-gift-2027.png', data:blob});
